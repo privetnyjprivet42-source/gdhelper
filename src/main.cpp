@@ -93,9 +93,18 @@ protected:
 
         pushMessage("Helper", "Ask me anything about GD editor!", false);
 
-        this->setTouchEnabled(true);
         this->setKeypadEnabled(true);
         return true;
+    }
+
+    void onEnter() override {
+        CCLayer::onEnter();
+        CCTouchDispatcher::get()->addTargetedDelegate(this, -500, true);
+    }
+
+    void onExit() override {
+        CCTouchDispatcher::get()->removeDelegate(this);
+        CCLayer::onExit();
     }
 
     void pushMessage(std::string const& sender, std::string const& text, bool isUser) {
@@ -138,7 +147,7 @@ protected:
             float boxBottom = y - boxH;
             totalContentHeight += (boxH + 8.f);
 
-            // Показываем только те сообщения, которые входят в видимую область чата
+            // Показываем сообщение, если оно пересекается с видимой областью чата
             if (y >= bottomLimit && boxBottom <= topLimit) {
                 auto bubble = CCScale9Sprite::create("square02b_001.png");
                 bubble->setContentSize({ boxW, boxH });
@@ -164,14 +173,13 @@ protected:
         m_maxScroll = std::max(0.f, totalContentHeight - m_chatRect.size.height);
         m_scrollOffset = std::clamp(m_scrollOffset, 0.f, m_maxScroll);
 
-        // Небольшой индикатор прокрутки сбоку, если сообщений больше высоты окна
         if (m_maxScroll > 0.f) {
             float trackH = m_chatRect.size.height - 12.f;
             float thumbH = std::max(18.f, trackH * (m_chatRect.size.height / totalContentHeight));
             float ratio = m_scrollOffset / m_maxScroll;
             float thumbY = m_chatRect.origin.y + 6.f + (trackH - thumbH) * (1.f - ratio);
 
-            auto thumb = CCLayerColor::create({ 220, 220, 220, 130 }, 4.f, thumbH);
+            auto thumb = CCLayerColor::create({ 220, 220, 220, 140 }, 4.f, thumbH);
             thumb->setPosition({ m_chatRect.origin.x + m_chatRect.size.width - 6.f, thumbY });
             m_messagesContainer->addChild(thumb, 10);
         }
@@ -186,7 +194,6 @@ protected:
         if (!m_draggingChat || m_maxScroll <= 0.f) return;
 
         float dy = touch->getLocation().y - touch->getPreviousLocation().y;
-        // Тянем палец вверх — скроллим вниз к новым сообщениям; тянем вниз — к старым
         m_scrollOffset = std::clamp(m_scrollOffset - dy, 0.f, m_maxScroll);
         rebuildMessages();
     }
