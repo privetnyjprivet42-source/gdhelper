@@ -16,3 +16,9 @@ jobs:
         with:
           target: Android64
           sdk: "6.1.0"
+
+      - name: Upload .geode artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GDHelper-Android64
+          path: build/**/*.geode
