@@ -2,10 +2,11 @@
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/Popup.hpp>
 #include <Geode/ui/TextInput.hpp>
+#include <Geode/ui/ScrollLayer.hpp>
 
 using namespace geode::prelude;
 
-class HelperChatPopup : public Popup<> {
+class HelperChatPopup : public Popup {
 protected:
     ScrollLayer* m_scroll = nullptr;
     TextInput* m_input = nullptr;
@@ -28,7 +29,7 @@ protected:
         m_scroll->setPosition({ bg->getPositionX() - listSize.width / 2, bg->getPositionY() - listSize.height / 2 });
         m_mainLayer->addChild(m_scroll);
 
-        m_input = TextInput::create(winSize.width - 95.f, "Спроси что-нибудь...");
+        m_input = TextInput::create(winSize.width - 95.f, "Ask something...");
         m_input->setPosition({ winSize.width / 2 - 32.f, 28.f });
         m_mainLayer->addChild(m_input);
 
@@ -39,17 +40,17 @@ protected:
         sendBtn->setPosition({ winSize.width - 38.f, 28.f });
         m_buttonMenu->addChild(sendBtn);
 
-        this->addMessage("Helper: Привет! Напиши вопрос о редакторе.", { 120, 255, 140 });
+        this->addMessage("Helper: Hello! Ask about editor.", { 120, 255, 140 });
 
         return true;
     }
 
     void addMessage(std::string const& text, ccColor3B color) {
-        auto label = CCLabelBMFont::create(text.c_str(), "chatFont.fnt");
+        auto label = CCLabelBMFont::create(text.c_str(), "bigFont.fnt");
         label->setColor(color);
         label->setAnchorPoint({ 0.f, 1.f });
-        label->setScale(0.7f);
-        label->limitLabelWidth(m_scroll->getContentSize().width - 16.f, 0.7f, 0.4f);
+        label->setScale(0.45f);
+        label->limitLabelWidth(m_scroll->getContentSize().width - 16.f, 0.45f, 0.25f);
 
         auto content = m_scroll->m_contentLayer;
         float h = label->getScaledContentSize().height + 8.f;
@@ -72,17 +73,16 @@ protected:
         auto text = m_input->getString();
         if (text.empty()) return;
 
-        this->addMessage("Ты: " + text, { 255, 255, 255 });
+        this->addMessage("You: " + text, { 255, 255, 255 });
         m_input->setString("");
 
-        this->addMessage("Helper: Сообщение получил! Скоро подключим ИИ.", { 120, 255, 140 });
+        this->addMessage("Helper: Got it! AI coming soon.", { 120, 255, 140 });
     }
 
 public:
     static HelperChatPopup* create() {
         auto ret = new HelperChatPopup();
         if (ret->initAnchored(340.f, 230.f)) {
-            ret->autorelease();
             return ret;
         }
         delete ret;
@@ -112,6 +112,8 @@ class $modify(MyEditorUI, EditorUI) {
     }
 
     void onOpenHelper(CCObject*) {
-        HelperChatPopup::create()->show();
+        if (auto popup = HelperChatPopup::create()) {
+            popup->show();
+        }
     }
 };
