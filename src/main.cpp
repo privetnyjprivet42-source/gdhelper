@@ -12,10 +12,34 @@ struct ChatMsg {
     bool isUser;
 };
 
+class ScissorChatNode : public CCNode {
+public:
+    CCRect m_scissorRect;
+
+    void visit() override {
+        glEnable(GL_SCISSOR_TEST);
+
+        auto glView = CCEGLView::get();
+        auto winSize = CCDirector::get()->getWinSize();
+        auto frameSize = glView->getFrameSize();
+        float scaleX = frameSize.width / winSize.width;
+        float scaleY = frameSize.height / winSize.height;
+
+        GLint sx = static_cast<GLint>(m_scissorRect.origin.x * scaleX);
+        GLint sy = static_cast<GLint>(m_scissorRect.origin.y * scaleY);
+        GLsizei sw = static_cast<GLsizei>(m_scissorRect.size.width * scaleX);
+        GLsizei sh = static_cast<GLsizei>(m_scissorRect.size.height * scaleY);
+
+        glScissor(sx, sy, sw, sh);
+        CCNode::visit();
+        glDisable(GL_SCISSOR_TEST);
+    }
+};
+
 class HelperChatPopup : public CCLayer {
 protected:
     TextInput* m_input = nullptr;
-    CCNode* m_messagesContainer = nullptr;
+    ScissorChatNode* m_messagesContainer = nullptr;
     CCRect m_chatRect;
     float m_scrollOffset = 0.f;
     float m_maxScroll = 0.f;
@@ -87,7 +111,10 @@ protected:
         chatBg->setPosition({ chatLeft, chatBottom });
         this->addChild(chatBg, 2);
 
-        m_messagesContainer = CCNode::create();
+        m_messagesContainer = new ScissorChatNode();
+        m_messagesContainer->init();
+        m_messagesContainer->autorelease();
+        m_messagesContainer->m_scissorRect = { chatLeft + 2.f, chatBottom + 2.f, chatWidth - 4.f, chatHeight - 4.f };
         m_messagesContainer->setPosition({ 0.f, 0.f });
         this->addChild(m_messagesContainer, 4);
 
@@ -147,8 +174,7 @@ protected:
             float boxBottom = y - boxH;
             totalContentHeight += (boxH + 8.f);
 
-            // Показываем сообщение, если оно пересекается с видимой областью чата
-            if (y >= bottomLimit && boxBottom <= topLimit) {
+            if (y >= bottomLimit - boxH && boxBottom <= topLimit + boxH) {
                 auto bubble = CCScale9Sprite::create("square02b_001.png");
                 bubble->setContentSize({ boxW, boxH });
                 bubble->setAnchorPoint({ 0.f, 1.f });
