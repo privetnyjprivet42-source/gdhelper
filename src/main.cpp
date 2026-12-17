@@ -65,7 +65,7 @@ public:
         this->setAnchorPoint({ 0.5f, 0.5f });
 
         m_cubeRoot = CCNode::create();
-        m_cubeRoot->setPosition({ m_size / 2.f, m_size / 2.f });
+        m_cubeRoot->setPosition({ m_size * 0.5f, m_size * 0.5f });
         this->addChild(m_cubeRoot, 1);
 
         setMood(HelperMood::Neutral, false);
@@ -87,45 +87,55 @@ public:
             bodyCol = { 215, 200, 50, 255 };
             accentCol = { 80, 145, 220, 255 };
         } else if (m_mood == HelperMood::Love) {
-            bodyCol = { 255, 120, 175, 255 };
+            bodyCol = { 255, 115, 175, 255 };
             accentCol = { 255, 55, 125, 255 };
         }
 
         float half = m_size * 0.5f;
-        float borderT = 2.f;
+        float b = 2.f; // толщина обводки
 
-        auto addBox = [&](float cx, float cy, float w, float h, ccColor4B col, int z) {
-            auto box = CCLayerColor::create(col, w, h);
-            box->setAnchorPoint({ 0.5f, 0.5f });
-            box->setPosition({ cx, cy });
-            m_cubeRoot->addChild(box, z);
-            return box;
+        auto addRect = [&](float cx, float cy, float w, float h, ccColor4B col, int z) {
+            auto r = CCLayerColor::create(col, w, h);
+            r->ignoreAnchorPointForPosition(false);
+            r->setAnchorPoint({ 0.5f, 0.5f });
+            r->setPosition({ cx, cy });
+            m_cubeRoot->addChild(r, z);
+            return r;
         };
 
-        addBox(0.f, 0.f, m_size, m_size, borderCol, 0);
-        addBox(0.f, 0.f, m_size - borderT * 2.f, m_size - borderT * 2.f, bodyCol, 1);
+        // Заливка тела куба
+        addRect(0.f, 0.f, m_size - b * 2.f, m_size - b * 2.f, bodyCol, 0);
+
+        // Четыре стороны чёрной рамки — всегда полные и ровные
+        addRect(0.f, half - b * 0.5f, m_size, b, borderCol, 2);        // верх
+        addRect(0.f, -half + b * 0.5f, m_size, b, borderCol, 2);       // низ
+        addRect(-half + b * 0.5f, 0.f, b, m_size, borderCol, 2);       // лево
+        addRect(half - b * 0.5f, 0.f, b, m_size, borderCol, 2);        // право
 
         float eyeW = 4.f;
         float eyeH = 4.f;
         float eyeX = half * 0.44f;
-        float eyeY = half * 0.28f;
+        float eyeY = half * 0.25f;
 
-        float mouthW = std::max(8.f, m_size * 0.52f);
+        float mouthW = std::max(8.f, m_size * 0.50f);
         float mouthH = 2.5f;
-        float mouthY = -half * 0.46f;
+        float mouthY = -half * 0.45f;
 
         auto drawEyesAndMouth = [&](float eOffsetY, float eHScale, float mOffsetY, float mWScale) {
             float curEyeH = std::max(2.f, eyeH * eHScale);
             float curMouthW = std::max(6.f, mouthW * mWScale);
 
-            addBox(-eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 2);
-            addBox(-eyeX, eOffsetY, eyeW, curEyeH, accentCol, 3);
+            // Левый глаз в рамке
+            addRect(-eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 3);
+            addRect(-eyeX, eOffsetY, eyeW, curEyeH, accentCol, 4);
 
-            addBox(eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 2);
-            addBox(eyeX, eOffsetY, eyeW, curEyeH, accentCol, 3);
+            // Правый глаз в рамке
+            addRect(eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 3);
+            addRect(eyeX, eOffsetY, eyeW, curEyeH, accentCol, 4);
 
-            addBox(0.f, mOffsetY, curMouthW + 2.f, mouthH + 2.f, borderCol, 2);
-            addBox(0.f, mOffsetY, curMouthW, mouthH, accentCol, 3);
+            // Рот-полоска в рамке
+            addRect(0.f, mOffsetY, curMouthW + 2.f, mouthH + 2.f, borderCol, 3);
+            addRect(0.f, mOffsetY, curMouthW, mouthH, accentCol, 4);
         };
 
         if (m_mood == HelperMood::Happy) {
@@ -138,7 +148,7 @@ public:
             heartLbl->setScale(0.24f);
             heartLbl->setColor({ 255, 65, 130 });
             heartLbl->setPosition({ 0.f, mouthY + 0.5f });
-            m_cubeRoot->addChild(heartLbl, 4);
+            m_cubeRoot->addChild(heartLbl, 5);
         } else {
             drawEyesAndMouth(eyeY, 1.0f, mouthY, 1.0f);
         }
@@ -173,7 +183,7 @@ public:
             heartNode = lbl;
         }
 
-        heartNode->setPosition({ m_size / 2.f, m_size + 2.f });
+        heartNode->setPosition({ m_size * 0.5f, m_size + 2.f });
         this->addChild(heartNode, 10);
 
         auto moveUp = CCMoveBy::create(0.75f, { 0.f, 22.f });
@@ -223,13 +233,14 @@ protected:
         panel->setPosition({ left, bottom });
         this->addChild(panel, 1);
 
+        // Кубик полностью внутри шапки окна, без заезда на верхнюю рамку
         m_helperCube = HelperCubeWidget::create(24.f);
-        m_helperCube->setPosition({ left + 28.f, bottom + height - 22.f });
+        m_helperCube->setPosition({ left + 30.f, bottom + height - 25.f });
         this->addChild(m_helperCube, 5);
 
         auto title = CCLabelBMFont::create("HELPER CHAT", "goldFont.fnt");
         title->setScale(0.62f);
-        title->setPosition({ left + width / 2.f + 10.f, bottom + height - 22.f });
+        title->setPosition({ left + width / 2.f + 10.f, bottom + height - 24.f });
         this->addChild(title, 3);
 
         auto menu = CCMenu::create();
@@ -263,7 +274,7 @@ protected:
         float chatLeft = left + 14.f;
         float chatBottom = bottom + 48.f;
         float chatWidth = width - 28.f;
-        float chatHeight = height - 88.f;
+        float chatHeight = height - 92.f;
 
         m_chatRect = { chatLeft, chatBottom, chatWidth, chatHeight };
 
