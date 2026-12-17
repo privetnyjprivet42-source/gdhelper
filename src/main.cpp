@@ -2,6 +2,7 @@
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <algorithm>
+#include <cctype>
 #include <vector>
 
 using namespace geode::prelude;
@@ -11,6 +12,20 @@ struct ChatMsg {
     std::string text;
     bool isUser;
 };
+
+enum class HelperMood {
+    Neutral,
+    Happy,
+    Unhappy,
+    Love
+};
+
+static std::string toLowerCopy(std::string s) {
+    for (char& c : s) {
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    return s;
+}
 
 class ScissorChatNode : public CCNode {
 public:
@@ -36,10 +51,178 @@ public:
     }
 };
 
+class HelperCubeWidget : public CCNode {
+protected:
+    CCScale9Sprite* m_cubeBody = nullptr;
+    CCNode* m_faceLayer = nullptr;
+    HelperMood m_mood = HelperMood::Neutral;
+    float m_size = 34.f;
+
+public:
+    bool init(float size = 34.f) {
+        if (!CCNode::init()) return false;
+        m_size = size;
+        this->setContentSize({ m_size, m_size });
+
+        m_cubeBody = CCScale9Sprite::create("square02b_001.png");
+        m_cubeBody->setContentSize({ m_size, m_size });
+        m_cubeBody->setAnchorPoint({ 0.5f, 0.5f });
+        m_cubeBody->setPosition({ m_size / 2.f, m_size / 2.f });
+        m_cubeBody->setColor({ 70, 210, 95 });
+        m_cubeBody->setOpacity(240);
+        this->addChild(m_cubeBody, 0);
+
+        m_faceLayer = CCNode::create();
+        m_faceLayer->setPosition({ m_size / 2.f, m_size / 2.f });
+        this->addChild(m_faceLayer, 1);
+
+        setMood(HelperMood::Neutral, false);
+        return true;
+    }
+
+    void setMood(HelperMood mood, bool animate = true) {
+        m_mood = mood;
+        m_faceLayer->removeAllChildren();
+
+        // Цвет куба под настроение
+        switch (m_mood) {
+            case HelperMood::Happy:
+                m_cubeBody->setColor({ 80, 230, 105 });
+                break;
+            case HelperMood::Unhappy:
+                m_cubeBody->setColor({ 95, 120, 175 });
+                break;
+            case HelperMood::Love:
+                m_cubeBody->setColor({ 235, 95, 155 });
+                break;
+            case HelperMood::Neutral:
+            default:
+                m_cubeBody->setColor({ 70, 210, 95 });
+                break;
+        }
+
+        // Глаза из GD (белые квадратики/иконки как у классических кубов GD)
+        auto makeEye = [&](float x, float y, float w, float h, ccColor3B col = { 255, 255, 255 }) {
+            auto eye = CCLayerColor::create(col, w, h);
+            eye->setAnchorPoint({ 0.5f, 0.5f });
+            eye->setPosition({ x, y });
+            m_faceLayer->addChild(eye, 2);
+            return eye;
+        };
+
+        auto makePupil = [&](float x, float y, float w, float h, ccColor3B col = { 20, 20, 25 }) {
+            auto p = CCLayerColor::create(col, w, h);
+            p->setAnchorPoint({ 0.5f, 0.5f });
+            p->setPosition({ x, y });
+            m_faceLayer->addChild(p, 3);
+            return p;
+        };
+
+        float eyeOffsetX = m_size * 0.20f;
+        float eyeOffsetY = m_size * 0.06f;
+
+        if (m_mood == HelperMood::Happy) {
+            // Радостные прищуренные/сияющие глазки и улыбка
+            makeEye(-eyeOffsetX, eyeOffsetY + 1.f, 7.f, 5.f, { 255, 250, 140 });
+            makeEye(eyeOffsetX, eyeOffsetY + 1.f, 7.f, 5.f, { 255, 250, 140 });
+            makePupil(-eyeOffsetX, eyeOffsetY + 2.f, 5.f, 2.f, { 40, 120, 50 });
+            makePupil(eyeOffsetX, eyeOffsetY + 2.f, 5.f, 2.f, { 40, 120, 50 });
+
+            auto smile = CCLayerColor::create({ 255, 255, 255 }, 11.f, 2.5f);
+            smile->setAnchorPoint({ 0.5f, 0.5f });
+            smile->setPosition({ 0.f, -m_size * 0.22f });
+            m_faceLayer->addChild(smile, 2);
+        }
+        else if (m_mood == HelperMood::Unhappy) {
+            // Грустные глаза со зрачками вниз и опущенные уголки
+            makeEye(-eyeOffsetX, eyeOffsetY - 1.f, 7.f, 7.f, { 220, 230, 255 });
+            makeEye(eyeOffsetX, eyeOffsetY - 1.f, 7.f, 7.f, { 220, 230, 255 });
+            makePupil(-eyeOffsetX, eyeOffsetY - 2.5f, 3.5f, 3.5f);
+            makePupil(eyeOffsetX, eyeOffsetY - 2.5f, 3.5f, 3.5f);
+
+            auto frown = CCLayerColor::create({ 210, 220, 245 }, 9.f, 2.f);
+            frown->setAnchorPoint({ 0.5f, 0.5f });
+            frown->setPosition({ 0.f, -m_size * 0.24f });
+            m_faceLayer->addChild(frown, 2);
+        }
+        else if (m_mood == HelperMood::Love) {
+            // Влюблённые глазки
+            makeEye(-eyeOffsetX, eyeOffsetY + 1.f, 7.5f, 7.5f, { 255, 190, 220 });
+            makeEye(eyeOffsetX, eyeOffsetY + 1.f, 7.5f, 7.5f, { 255, 190, 220 });
+            makePupil(-eyeOffsetX, eyeOffsetY + 1.5f, 4.f, 4.f, { 210, 35, 95 });
+            makePupil(eyeOffsetX, eyeOffsetY + 1.5f, 4.f, 4.f, { 210, 35, 95 });
+
+            auto heartLbl = CCLabelBMFont::create("<3", "goldFont.fnt");
+            heartLbl->setScale(0.35f);
+            heartLbl->setColor({ 255, 95, 150 });
+            heartLbl->setPosition({ 0.f, -m_size * 0.22f });
+            m_faceLayer->addChild(heartLbl, 3);
+        }
+        else {
+            // Обычные глаза куба GD
+            makeEye(-eyeOffsetX, eyeOffsetY, 7.f, 7.f);
+            makeEye(eyeOffsetX, eyeOffsetY, 7.f, 7.f);
+            makePupil(-eyeOffsetX + 0.5f, eyeOffsetY, 3.5f, 3.5f);
+            makePupil(eyeOffsetX + 0.5f, eyeOffsetY, 3.5f, 3.5f);
+        }
+
+        if (animate) {
+            m_cubeBody->stopAllActions();
+            m_faceLayer->stopAllActions();
+            m_cubeBody->setScale(1.f);
+            m_faceLayer->setScale(1.f);
+
+            auto stretch = CCScaleTo::create(0.08f, 1.15f, 0.85f);
+            auto jumpUp = CCScaleTo::create(0.10f, 0.90f, 1.15f);
+            auto back = CCScaleTo::create(0.10f, 1.f, 1.f);
+            auto seq = CCSequence::create(stretch, jumpUp, back, nullptr);
+            m_cubeBody->runAction(seq);
+            m_faceLayer->runAction(seq->copy());
+
+            if (m_mood == HelperMood::Love) {
+                spawnHeart();
+            }
+        }
+    }
+
+    void spawnHeart() {
+        CCNode* heartNode = nullptr;
+        if (auto spr = CCSprite::createWithSpriteFrameName("gj_heart_001.png")) {
+            spr->setScale(0.75f);
+            heartNode = spr;
+        } else {
+            auto lbl = CCLabelBMFont::create("<3", "goldFont.fnt");
+            lbl->setScale(0.55f);
+            lbl->setColor({ 255, 80, 140 });
+            heartNode = lbl;
+        }
+
+        heartNode->setPosition({ m_size / 2.f, m_size + 2.f });
+        this->addChild(heartNode, 10);
+
+        auto moveUp = CCMoveBy::create(0.75f, { 0.f, 26.f });
+        auto fadeOut = CCFadeOut::create(0.75f);
+        auto spawnAct = CCSpawn::create(moveUp, fadeOut, nullptr);
+        auto removeAct = CCRemoveSelf::create(true);
+        heartNode->runAction(CCSequence::create(spawnAct, removeAct, nullptr));
+    }
+
+    static HelperCubeWidget* create(float size = 34.f) {
+        auto ret = new HelperCubeWidget();
+        if (ret && ret->init(size)) {
+            ret->autorelease();
+            return ret;
+        }
+        CC_SAFE_DELETE(ret);
+        return nullptr;
+    }
+};
+
 class HelperChatPopup : public CCLayer {
 protected:
     TextInput* m_input = nullptr;
     ScissorChatNode* m_messagesContainer = nullptr;
+    HelperCubeWidget* m_helperCube = nullptr;
     CCRect m_chatRect;
     float m_scrollOffset = 0.f;
     float m_maxScroll = 0.f;
@@ -63,9 +246,15 @@ protected:
         panel->setPosition({ left, bottom });
         this->addChild(panel, 1);
 
+        // Куб-помощник в шапке окна
+        m_helperCube = HelperCubeWidget::create(28.f);
+        m_helperCube->setAnchorPoint({ 0.5f, 0.5f });
+        m_helperCube->setPosition({ left + 30.f, bottom + height - 20.f });
+        this->addChild(m_helperCube, 5);
+
         auto title = CCLabelBMFont::create("HELPER CHAT", "goldFont.fnt");
         title->setScale(0.65f);
-        title->setPosition({ left + width / 2.f, bottom + height - 18.f });
+        title->setPosition({ left + width / 2.f + 8.f, bottom + height - 18.f });
         this->addChild(title, 3);
 
         auto menu = CCMenu::create();
@@ -118,7 +307,7 @@ protected:
         m_messagesContainer->setPosition({ 0.f, 0.f });
         this->addChild(m_messagesContainer, 4);
 
-        pushMessage("Helper", "Ask me anything about GD editor!", false);
+        pushMessage("Helper", "Try: Happy, Unhappy, or Love!", false);
 
         this->setKeypadEnabled(true);
         return true;
@@ -234,7 +423,24 @@ protected:
 
         m_input->setString("");
         pushMessage("You", text, true);
-        pushMessage("Helper", "Got it! AI reply coming soon.", false);
+
+        std::string cmd = toLowerCopy(text);
+        if (cmd == "happy") {
+            if (m_helperCube) m_helperCube->setMood(HelperMood::Happy, true);
+            pushMessage("Helper", "Yay! Building cool levels makes me happy!", false);
+        }
+        else if (cmd == "unhappy") {
+            if (m_helperCube) m_helperCube->setMood(HelperMood::Unhappy, true);
+            pushMessage("Helper", "Aww... too many ungrouped objects...", false);
+        }
+        else if (cmd == "love") {
+            if (m_helperCube) m_helperCube->setMood(HelperMood::Love, true);
+            pushMessage("Helper", "Sending love to creators!", false);
+        }
+        else {
+            pushMessage("Helper", "Got it! Try commands: Happy, Unhappy, Love.", false);
+        }
+
         m_scrollOffset = m_maxScroll;
         rebuildMessages();
     }
