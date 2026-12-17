@@ -19,6 +19,7 @@ protected:
     CCRect m_chatRect;
     float m_scrollOffset = 0.f;
     float m_maxScroll = 0.f;
+    bool m_draggingChat = false;
     std::vector<ChatMsg> m_history;
 
     bool init(float width, float height) {
@@ -137,7 +138,7 @@ protected:
             float boxBottom = y - boxH;
             totalContentHeight += (boxH + 8.f);
 
-            // Рисуем сообщение только если оно попадает в область чата
+            // Показываем только те сообщения, которые входят в видимую область чата
             if (y >= bottomLimit && boxBottom <= topLimit) {
                 auto bubble = CCScale9Sprite::create("square02b_001.png");
                 bubble->setContentSize({ boxW, boxH });
@@ -161,19 +162,37 @@ protected:
         }
 
         m_maxScroll = std::max(0.f, totalContentHeight - m_chatRect.size.height);
+        m_scrollOffset = std::clamp(m_scrollOffset, 0.f, m_maxScroll);
+
+        // Небольшой индикатор прокрутки сбоку, если сообщений больше высоты окна
+        if (m_maxScroll > 0.f) {
+            float trackH = m_chatRect.size.height - 12.f;
+            float thumbH = std::max(18.f, trackH * (m_chatRect.size.height / totalContentHeight));
+            float ratio = m_scrollOffset / m_maxScroll;
+            float thumbY = m_chatRect.origin.y + 6.f + (trackH - thumbH) * (1.f - ratio);
+
+            auto thumb = CCLayerColor::create({ 220, 220, 220, 130 }, 4.f, thumbH);
+            thumb->setPosition({ m_chatRect.origin.x + m_chatRect.size.width - 6.f, thumbY });
+            m_messagesContainer->addChild(thumb, 10);
+        }
     }
 
     bool ccTouchBegan(CCTouch* touch, CCEvent* event) override {
+        m_draggingChat = m_chatRect.containsPoint(touch->getLocation());
         return true;
     }
 
     void ccTouchMoved(CCTouch* touch, CCEvent* event) override {
-        auto loc = touch->getLocation();
-        if (!m_chatRect.containsPoint(loc) || m_maxScroll <= 0.f) return;
+        if (!m_draggingChat || m_maxScroll <= 0.f) return;
 
         float dy = touch->getLocation().y - touch->getPreviousLocation().y;
-        m_scrollOffset = std::clamp(m_scrollOffset + dy, 0.f, m_maxScroll);
+        // Тянем палец вверх — скроллим вниз к новым сообщениям; тянем вниз — к старым
+        m_scrollOffset = std::clamp(m_scrollOffset - dy, 0.f, m_maxScroll);
         rebuildMessages();
+    }
+
+    void ccTouchEnded(CCTouch* touch, CCEvent* event) override {
+        m_draggingChat = false;
     }
 
     void onSend(CCObject*) {
@@ -181,9 +200,10 @@ protected:
         if (text.empty()) return;
 
         m_input->setString("");
-        m_scrollOffset = 0.f;
         pushMessage("You", text, true);
         pushMessage("Helper", "Got it! AI reply coming soon.", false);
+        m_scrollOffset = m_maxScroll;
+        rebuildMessages();
     }
 
     void onClose(CCObject*) {
