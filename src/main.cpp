@@ -1,47 +1,84 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
-#include <Geode/ui/Popup.hpp>
 #include <Geode/ui/TextInput.hpp>
 #include <Geode/ui/ScrollLayer.hpp>
 
 using namespace geode::prelude;
 
-class HelperChatPopup : public Popup {
+class HelperChatPopup : public CCLayer {
 protected:
     ScrollLayer* m_scroll = nullptr;
     TextInput* m_input = nullptr;
     float m_totalHeight = 0.f;
 
-    bool setup() override {
-        this->setTitle("Helper");
+    bool init(float width, float height) {
+        if (!CCLayer::init()) return false;
 
-        auto winSize = m_mainLayer->getContentSize();
+        auto winSize = CCDirector::get()->getWinSize();
 
-        CCSize listSize = { winSize.width - 30.f, winSize.height - 95.f };
-        auto bg = CCScale9Sprite::create("square02b_001.png");
-        bg->setColor({ 0, 0, 0 });
-        bg->setOpacity(110);
-        bg->setContentSize(listSize);
-        bg->setPosition({ winSize.width / 2, winSize.height / 2 + 8.f });
-        m_mainLayer->addChild(bg);
+        // Полупрозрачный фон на весь экран, чтобы перехватывать нажатия
+        auto dim = CCLayerColor::create({ 0, 0, 0, 120 }, winSize.width, winSize.height);
+        this->addChild(dim);
+
+        // Основное окно по центру
+        auto panel = CCScale9Sprite::create("GJ_square01.png");
+        panel->setContentSize({ width, height });
+        panel->setPosition({ winSize.width / 2.f, winSize.height / 2.f });
+        this->addChild(panel);
+
+        // Заголовок
+        auto title = CCLabelBMFont::create("Helper", "goldFont.fnt");
+        title->setScale(0.7f);
+        title->setPosition({ width / 2.f, height - 18.f });
+        panel->addChild(title);
+
+        // Меню кнопок внутри окна
+        auto menu = CCMenu::create();
+        menu->setPosition({ 0.f, 0.f });
+        panel->addChild(menu, 5);
+
+        // Кнопка закрытия
+        auto closeSpr = CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png");
+        closeSpr->setScale(0.75f);
+        auto closeBtn = CCMenuItemSpriteExtra::create(
+            closeSpr, this, menu_selector(HelperChatPopup::onClose)
+        );
+        closeBtn->setPosition({ width - 12.f, height - 12.f });
+        menu->addChild(closeBtn);
+
+        // Область сообщений
+        CCSize listSize = { width - 30.f, height - 85.f };
+        auto listBg = CCScale9Sprite::create("square02b_001.png");
+        listBg->setColor({ 0, 0, 0 });
+        listBg->setOpacity(110);
+        listBg->setContentSize(listSize);
+        listBg->setPosition({ width / 2.f, height / 2.f + 6.f });
+        panel->addChild(listBg);
 
         m_scroll = ScrollLayer::create(listSize);
-        m_scroll->setPosition({ bg->getPositionX() - listSize.width / 2, bg->getPositionY() - listSize.height / 2 });
-        m_mainLayer->addChild(m_scroll);
+        m_scroll->setPosition({
+            listBg->getPositionX() - listSize.width / 2.f,
+            listBg->getPositionY() - listSize.height / 2.f
+        });
+        panel->addChild(m_scroll);
 
-        m_input = TextInput::create(winSize.width - 95.f, "Ask something...");
-        m_input->setPosition({ winSize.width / 2 - 32.f, 28.f });
-        m_mainLayer->addChild(m_input);
+        // Поле ввода
+        m_input = TextInput::create(width - 95.f, "Ask something...");
+        m_input->setPosition({ width / 2.f - 30.f, 26.f });
+        panel->addChild(m_input);
 
-        auto sendSpr = ButtonSprite::create("OK", "goldFont.fnt", "GJ_button_01.png", 0.7f);
+        // Кнопка отправки
+        auto sendSpr = ButtonSprite::create("OK", "goldFont.fnt", "GJ_button_01.png", 0.65f);
         auto sendBtn = CCMenuItemSpriteExtra::create(
             sendSpr, this, menu_selector(HelperChatPopup::onSend)
         );
-        sendBtn->setPosition({ winSize.width - 38.f, 28.f });
-        m_buttonMenu->addChild(sendBtn);
+        sendBtn->setPosition({ width - 36.f, 26.f });
+        menu->addChild(sendBtn);
 
         this->addMessage("Helper: Hello! Ask about editor.", { 120, 255, 140 });
 
+        this->setTouchEnabled(true);
+        this->setKeypadEnabled(true);
         return true;
     }
 
@@ -79,13 +116,22 @@ protected:
         this->addMessage("Helper: Got it! AI coming soon.", { 120, 255, 140 });
     }
 
+    void onClose(CCObject*) {
+        this->removeFromParentAndCleanup(true);
+    }
+
+    void keyBackClicked() override {
+        this->removeFromParentAndCleanup(true);
+    }
+
 public:
-    static HelperChatPopup* create() {
+    static HelperChatPopup* create(float width = 340.f, float height = 230.f) {
         auto ret = new HelperChatPopup();
-        if (ret->initAnchored(340.f, 230.f)) {
+        if (ret && ret->init(width, height)) {
+            ret->autorelease();
             return ret;
         }
-        delete ret;
+        CC_SAFE_DELETE(ret);
         return nullptr;
     }
 };
@@ -98,7 +144,7 @@ class $modify(MyEditorUI, EditorUI) {
 
         auto menu = CCMenu::create();
         menu->setID("helper-button-menu"_spr);
-        menu->setPosition({ 0, 0 });
+        menu->setPosition({ 0.f, 0.f });
         this->addChild(menu, 10);
 
         auto spr = ButtonSprite::create("Helper", "goldFont.fnt", "GJ_button_01.png", 0.55f);
@@ -113,7 +159,7 @@ class $modify(MyEditorUI, EditorUI) {
 
     void onOpenHelper(CCObject*) {
         if (auto popup = HelperChatPopup::create()) {
-            popup->show();
+            CCScene::get()->addChild(popup, 100);
         }
     }
 };
