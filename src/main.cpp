@@ -55,10 +55,10 @@ class HelperCubeWidget : public CCNode {
 protected:
     CCNode* m_cubeRoot = nullptr;
     HelperMood m_mood = HelperMood::Neutral;
-    float m_size = 34.f;
+    float m_size = 26.f;
 
 public:
-    bool init(float size = 34.f) {
+    bool init(float size = 26.f) {
         if (!CCNode::init()) return false;
         m_size = size;
         this->setContentSize({ m_size, m_size });
@@ -76,7 +76,7 @@ public:
         m_mood = mood;
         m_cubeRoot->removeAllChildren();
 
-        ccColor4B borderCol = { 12, 12, 14, 255 };
+        ccColor4B borderCol = { 10, 10, 12, 255 };
         ccColor4B bodyCol = { 255, 242, 0, 255 };
         ccColor4B accentCol = { 0, 195, 255, 255 };
 
@@ -91,6 +91,9 @@ public:
             accentCol = { 255, 55, 125, 255 };
         }
 
+        float half = m_size * 0.5f;
+        float borderT = 2.f;
+
         auto addBox = [&](float cx, float cy, float w, float h, ccColor4B col, int z) {
             auto box = CCLayerColor::create(col, w, h);
             box->setAnchorPoint({ 0.5f, 0.5f });
@@ -99,61 +102,49 @@ public:
             return box;
         };
 
-        // Чёрная обводка куба + тело куба
+        // Чёрная обводка куба + жёлтое тело внутри неё
         addBox(0.f, 0.f, m_size, m_size, borderCol, 0);
-        addBox(0.f, 0.f, m_size - 4.f, m_size - 4.f, bodyCol, 1);
+        addBox(0.f, 0.f, m_size - borderT * 2.f, m_size - borderT * 2.f, bodyCol, 1);
 
-        float eyeX = m_size * 0.22f;
-        float eyeY = m_size * 0.12f;
-        float eyeW = std::max(5.f, m_size * 0.20f);
-        float eyeH = std::max(5.f, m_size * 0.20f);
-        float mouthY = -m_size * 0.23f;
-        float mouthW = std::max(10.f, m_size * 0.54f);
-        float mouthH = std::max(3.f, m_size * 0.13f);
+        float eyeW = 4.f;
+        float eyeH = 4.f;
+        float eyeX = half * 0.44f;
+        float eyeY = half * 0.28f;
+
+        float mouthW = std::max(8.f, m_size * 0.52f);
+        float mouthH = 2.5f;
+        float mouthY = -half * 0.46f;
+
+        auto drawEyesAndMouth = [&](float eOffsetY, float eHScale, float mOffsetY, float mWScale) {
+            float curEyeH = std::max(2.f, eyeH * eHScale);
+            float curMouthW = std::max(6.f, mouthW * mWScale);
+
+            // Левый глаз в чёрной рамке
+            addBox(-eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 2);
+            addBox(-eyeX, eOffsetY, eyeW, curEyeH, accentCol, 3);
+
+            // Правый глаз в чёрной рамке
+            addBox(eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 2);
+            addBox(eyeX, eOffsetY, eyeW, curEyeH, accentCol, 3);
+
+            // Рот-полоска в чёрной рамке
+            addBox(0.f, mOffsetY, curMouthW + 2.f, mouthH + 2.f, borderCol, 2);
+            addBox(0.f, mOffsetY, curMouthW, mouthH, accentCol, 3);
+        };
 
         if (m_mood == HelperMood::Happy) {
-            // Радостные глаза и улыбка-полоска
-            addBox(-eyeX, eyeY + 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
-            addBox(-eyeX, eyeY + 1.f, eyeW, eyeH * 0.65f, accentCol, 3);
-
-            addBox(eyeX, eyeY + 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
-            addBox(eyeX, eyeY + 1.f, eyeW, eyeH * 0.65f, accentCol, 3);
-
-            addBox(0.f, mouthY + 1.f, mouthW + 2.f, mouthH + 2.f, borderCol, 2);
-            addBox(0.f, mouthY + 1.f, mouthW, mouthH, accentCol, 3);
+            drawEyesAndMouth(eyeY + 0.5f, 0.65f, mouthY + 0.5f, 1.15f);
         } else if (m_mood == HelperMood::Unhappy) {
-            // Грустные глаза и опущенный рот
-            addBox(-eyeX, eyeY - 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
-            addBox(-eyeX, eyeY - 1.f, eyeW, eyeH, accentCol, 3);
-
-            addBox(eyeX, eyeY - 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
-            addBox(eyeX, eyeY - 1.f, eyeW, eyeH, accentCol, 3);
-
-            addBox(0.f, mouthY - 2.f, mouthW * 0.75f + 2.f, mouthH + 2.f, borderCol, 2);
-            addBox(0.f, mouthY - 2.f, mouthW * 0.75f, mouthH, accentCol, 3);
+            drawEyesAndMouth(eyeY - 0.5f, 1.0f, mouthY - 0.5f, 0.75f);
         } else if (m_mood == HelperMood::Love) {
-            // Влюблённые глаза и сердечко на месте рта
-            addBox(-eyeX, eyeY + 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
-            addBox(-eyeX, eyeY + 1.f, eyeW, eyeH, accentCol, 3);
-
-            addBox(eyeX, eyeY + 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
-            addBox(eyeX, eyeY + 1.f, eyeW, eyeH, accentCol, 3);
-
+            drawEyesAndMouth(eyeY + 0.5f, 1.0f, mouthY, 0.85f);
             auto heartLbl = CCLabelBMFont::create("<3", "goldFont.fnt");
-            heartLbl->setScale(0.32f);
+            heartLbl->setScale(0.24f);
             heartLbl->setColor({ 255, 65, 130 });
-            heartLbl->setPosition({ 0.f, mouthY });
+            heartLbl->setPosition({ 0.f, mouthY + 0.5f });
             m_cubeRoot->addChild(heartLbl, 4);
         } else {
-            // Точно как на скриншоте: два голубых квадратных глаза и полоска-рот в чёрной рамке
-            addBox(-eyeX, eyeY, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
-            addBox(-eyeX, eyeY, eyeW, eyeH, accentCol, 3);
-
-            addBox(eyeX, eyeY, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
-            addBox(eyeX, eyeY, eyeW, eyeH, accentCol, 3);
-
-            addBox(0.f, mouthY, mouthW + 2.f, mouthH + 2.f, borderCol, 2);
-            addBox(0.f, mouthY, mouthW, mouthH, accentCol, 3);
+            drawEyesAndMouth(eyeY, 1.0f, mouthY, 1.0f);
         }
 
         if (animate) {
@@ -177,11 +168,11 @@ public:
     void spawnHeart() {
         CCNode* heartNode = nullptr;
         if (auto spr = CCSprite::createWithSpriteFrameName("gj_heart_001.png")) {
-            spr->setScale(0.75f);
+            spr->setScale(0.65f);
             heartNode = spr;
         } else {
             auto lbl = CCLabelBMFont::create("<3", "goldFont.fnt");
-            lbl->setScale(0.55f);
+            lbl->setScale(0.45f);
             lbl->setColor({ 255, 70, 135 });
             heartNode = lbl;
         }
@@ -189,14 +180,14 @@ public:
         heartNode->setPosition({ m_size / 2.f, m_size + 2.f });
         this->addChild(heartNode, 10);
 
-        auto moveUp = CCMoveBy::create(0.75f, { 0.f, 26.f });
+        auto moveUp = CCMoveBy::create(0.75f, { 0.f, 22.f });
         auto fadeOut = CCFadeOut::create(0.75f);
         auto spawnAct = CCSpawn::create(moveUp, fadeOut, nullptr);
         auto removeAct = CCRemoveSelf::create(true);
         heartNode->runAction(CCSequence::create(spawnAct, removeAct, nullptr));
     }
 
-    static HelperCubeWidget* create(float size = 34.f) {
+    static HelperCubeWidget* create(float size = 26.f) {
         auto ret = new HelperCubeWidget();
         if (ret && ret->init(size)) {
             ret->autorelease();
@@ -216,6 +207,7 @@ protected:
     float m_scrollOffset = 0.f;
     float m_maxScroll = 0.f;
     bool m_draggingChat = false;
+    bool m_touchRegistered = false;
     std::vector<ChatMsg> m_history;
 
     bool init(float width, float height) {
@@ -235,13 +227,14 @@ protected:
         panel->setPosition({ left, bottom });
         this->addChild(panel, 1);
 
-        m_helperCube = HelperCubeWidget::create(28.f);
-        m_helperCube->setPosition({ left + 30.f, bottom + height - 20.f });
+        // Кубик аккуратно внутри шапки панели
+        m_helperCube = HelperCubeWidget::create(24.f);
+        m_helperCube->setPosition({ left + 28.f, bottom + height - 22.f });
         this->addChild(m_helperCube, 5);
 
         auto title = CCLabelBMFont::create("HELPER CHAT", "goldFont.fnt");
-        title->setScale(0.65f);
-        title->setPosition({ left + width / 2.f + 8.f, bottom + height - 18.f });
+        title->setScale(0.62f);
+        title->setPosition({ left + width / 2.f + 10.f, bottom + height - 22.f });
         this->addChild(title, 3);
 
         auto menu = CCMenu::create();
@@ -275,7 +268,7 @@ protected:
         float chatLeft = left + 14.f;
         float chatBottom = bottom + 48.f;
         float chatWidth = width - 28.f;
-        float chatHeight = height - 84.f;
+        float chatHeight = height - 88.f;
 
         m_chatRect = { chatLeft, chatBottom, chatWidth, chatHeight };
 
@@ -300,14 +293,35 @@ protected:
         return true;
     }
 
+    void syncTouchDelegate() {
+        bool shouldAttach = this->isVisible() && this->getParent() != nullptr;
+        if (shouldAttach && !m_touchRegistered) {
+            CCTouchDispatcher::get()->addTargetedDelegate(this, -500, true);
+            m_touchRegistered = true;
+        } else if (!shouldAttach && m_touchRegistered) {
+            CCTouchDispatcher::get()->removeDelegate(this);
+            m_touchRegistered = false;
+            m_draggingChat = false;
+        }
+    }
+
     void onEnter() override {
         CCLayer::onEnter();
-        CCTouchDispatcher::get()->addTargetedDelegate(this, -500, true);
+        syncTouchDelegate();
     }
 
     void onExit() override {
-        CCTouchDispatcher::get()->removeDelegate(this);
+        if (m_touchRegistered) {
+            CCTouchDispatcher::get()->removeDelegate(this);
+            m_touchRegistered = false;
+        }
+        m_draggingChat = false;
         CCLayer::onExit();
+    }
+
+    void setVisible(bool visible) override {
+        CCLayer::setVisible(visible);
+        syncTouchDelegate();
     }
 
     void pushMessage(std::string const& sender, std::string const& text, bool isUser) {
@@ -388,12 +402,13 @@ protected:
     }
 
     bool ccTouchBegan(CCTouch* touch, CCEvent* event) override {
+        if (!this->isVisible()) return false;
         m_draggingChat = m_chatRect.containsPoint(touch->getLocation());
         return true;
     }
 
     void ccTouchMoved(CCTouch* touch, CCEvent* event) override {
-        if (!m_draggingChat || m_maxScroll <= 0.f) return;
+        if (!this->isVisible() || !m_draggingChat || m_maxScroll <= 0.f) return;
 
         float dy = touch->getLocation().y - touch->getPreviousLocation().y;
         m_scrollOffset = std::clamp(m_scrollOffset - dy, 0.f, m_maxScroll);
@@ -433,11 +448,12 @@ protected:
     }
 
     void onClose(CCObject*) {
-        this->removeFromParentAndCleanup(true);
+        // Прячем окно, сохраняя историю чата и эмоцию куба в рамках текущей сессии редактора
+        this->setVisible(false);
     }
 
     void keyBackClicked() override {
-        this->removeFromParentAndCleanup(true);
+        this->setVisible(false);
     }
 
 public:
@@ -453,6 +469,10 @@ public:
 };
 
 class $modify(MyEditorUI, EditorUI) {
+    struct Fields {
+        Ref<HelperChatPopup> m_chatPopup = nullptr;
+    };
+
     bool init(LevelEditorLayer* editorLayer) {
         if (!EditorUI::init(editorLayer)) return false;
 
@@ -474,8 +494,29 @@ class $modify(MyEditorUI, EditorUI) {
     }
 
     void onOpenHelper(CCObject*) {
-        if (auto popup = HelperChatPopup::create()) {
-            CCScene::get()->addChild(popup, 100);
+        auto fields = m_fields.self();
+        if (!fields->m_chatPopup) {
+            if (auto popup = HelperChatPopup::create()) {
+                fields->m_chatPopup = popup;
+                if (auto scene = CCScene::get()) {
+                    scene->addChild(popup, 100);
+                }
+            }
+        } else {
+            if (!fields->m_chatPopup->getParent()) {
+                if (auto scene = CCScene::get()) {
+                    scene->addChild(fields->m_chatPopup, 100);
+                }
+            }
+            fields->m_chatPopup->setVisible(true);
+        }
+    }
+
+    ~MyEditorUI() {
+        auto fields = m_fields.self();
+        if (fields->m_chatPopup) {
+            fields->m_chatPopup->removeFromParentAndCleanup(true);
+            fields->m_chatPopup = nullptr;
         }
     }
 };
