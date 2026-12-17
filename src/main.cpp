@@ -1,8 +1,10 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/TextInput.hpp>
+#include <Geode/utils/web.hpp>
 #include <algorithm>
 #include <cctype>
+#include <string>
 #include <vector>
 
 using namespace geode::prelude;
@@ -25,6 +27,64 @@ static std::string toLowerCopy(std::string s) {
         c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
     return s;
+}
+
+static std::string trimCopy(std::string s) {
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) s.erase(s.begin());
+    while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) s.pop_back();
+    return s;
+}
+
+static std::string escapeJson(std::string const& input) {
+    std::string out;
+    out.reserve(input.size() + 16);
+    for (char c : input) {
+        switch (c) {
+            case '\"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default: out += c; break;
+        }
+    }
+    return out;
+}
+
+static std::string extractAssistantContent(std::string const& jsonStr) {
+    std::string key = "\"content\"";
+    size_t pos = 0;
+    while ((pos = jsonStr.find(key, pos)) != std::string::npos) {
+        size_t colon = jsonStr.find(':', pos + key.size());
+        if (colon == std::string::npos) break;
+
+        size_t qStart = colon + 1;
+        while (qStart < jsonStr.size() && std::isspace(static_cast<unsigned char>(jsonStr[qStart]))) {
+            ++qStart;
+        }
+        if (qStart < jsonStr.size() && jsonStr[qStart] == '\"') {
+            std::string val;
+            bool escaped = false;
+            for (size_t i = qStart + 1; i < jsonStr.size(); ++i) {
+                char c = jsonStr[i];
+                if (escaped) {
+                    if (c == 'n') val += '\n';
+                    else if (c == 'r') {}
+                    else if (c == 't') val += ' ';
+                    else val += c;
+                    escaped = false;
+                } else if (c == '\\') {
+                    escaped = true;
+                } else if (c == '\"') {
+                    return val;
+                } else {
+                    val += c;
+                }
+            }
+        }
+        pos = colon + 1;
+    }
+    return "";
 }
 
 class ScissorChatNode : public CCNode {
@@ -88,29 +148,27 @@ public:
             accentCol = { 80, 145, 220, 255 };
         } else if (m_mood == HelperMood::Love) {
             bodyCol = { 255, 115, 175, 255 };
-            accentCol = { 255, 50, 120, 255 };
+            accentCol = { 255, 55, 125, 255 };
         }
 
         float half = m_size * 0.5f;
         float b = 2.f;
 
-        auto addRect = [&](CCNode* parent, float cx, float cy, float w, float h, ccColor4B col, int z) {
+        auto addRect = [&](float cx, float cy, float w, float h, ccColor4B col, int z) {
             auto r = CCLayerColor::create(col, w, h);
             r->ignoreAnchorPointForPosition(false);
             r->setAnchorPoint({ 0.5f, 0.5f });
             r->setPosition({ cx, cy });
-            parent->addChild(r, z);
+            m_cubeRoot->addChild(r, z);
             return r;
         };
 
-        // Заливка тела куба
-        addRect(m_cubeRoot, 0.f, 0.f, m_size - b * 2.f, m_size - b * 2.f, bodyCol, 0);
+        addRect(0.f, 0.f, m_size - b * 2.f, m_size - b * 2.f, bodyCol, 0);
 
-        // Четыре стороны чёрной рамки
-        addRect(m_cubeRoot, 0.f, half - b * 0.5f, m_size, b, borderCol, 2);
-        addRect(m_cubeRoot, 0.f, -half + b * 0.5f, m_size, b, borderCol, 2);
-        addRect(m_cubeRoot, -half + b * 0.5f, 0.f, b, m_size, borderCol, 2);
-        addRect(m_cubeRoot, half - b * 0.5f, 0.f, b, m_size, borderCol, 2);
+        addRect(0.f, half - b * 0.5f, m_size, b, borderCol, 2);
+        addRect(0.f, -half + b * 0.5f, m_size, b, borderCol, 2);
+        addRect(-half + b * 0.5f, 0.f, b, m_size, borderCol, 2);
+        addRect(half - b * 0.5f, 0.f, b, m_size, borderCol, 2);
 
         float eyeW = 4.f;
         float eyeH = 4.f;
@@ -125,14 +183,14 @@ public:
             float curEyeH = std::max(2.f, eyeH * eHScale);
             float curMouthW = std::max(6.f, mouthW * mWScale);
 
-            addRect(m_cubeRoot, -eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 3);
-            addRect(m_cubeRoot, -eyeX, eOffsetY, eyeW, curEyeH, accentCol, 4);
+            addRect(-eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 3);
+            addRect(-eyeX, eOffsetY, eyeW, curEyeH, accentCol, 4);
 
-            addRect(m_cubeRoot, eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 3);
-            addRect(m_cubeRoot, eyeX, eOffsetY, eyeW, curEyeH, accentCol, 4);
+            addRect(eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 3);
+            addRect(eyeX, eOffsetY, eyeW, curEyeH, accentCol, 4);
 
-            addRect(m_cubeRoot, 0.f, mOffsetY, curMouthW + 2.f, mouthH + 2.f, borderCol, 3);
-            addRect(m_cubeRoot, 0.f, mOffsetY, curMouthW, mouthH, accentCol, 4);
+            addRect(0.f, mOffsetY, curMouthW + 2.f, mouthH + 2.f, borderCol, 3);
+            addRect(0.f, mOffsetY, curMouthW, mouthH, accentCol, 4);
         };
 
         if (m_mood == HelperMood::Happy) {
@@ -180,7 +238,6 @@ public:
             heart->addChild(cell, z);
         };
 
-        // Пиксельное сердечко 5x4
         addCell(-1.f, 1.f, fill, 1);
         addCell( 1.f, 1.f, fill, 1);
         addCell(-2.f, 0.f, fill, 1);
@@ -193,7 +250,6 @@ public:
         addCell( 1.f,-1.f, fill, 1);
         addCell( 0.f,-2.f, fill, 1);
 
-        // Тёмный контур по краям
         addCell(-1.f, 2.f, out, 0);
         addCell( 1.f, 2.f, out, 0);
         addCell( 0.f, 1.f, out, 0);
@@ -235,7 +291,9 @@ protected:
     float m_maxScroll = 0.f;
     bool m_draggingChat = false;
     bool m_touchRegistered = false;
+    bool m_waitingAi = false;
     std::vector<ChatMsg> m_history;
+    TaskHolder<web::WebResponse> m_aiTask;
 
     bool init(float width, float height) {
         if (!CCLayer::init()) return false;
@@ -258,8 +316,8 @@ protected:
         m_helperCube->setPosition({ left + 30.f, bottom + height - 25.f });
         this->addChild(m_helperCube, 5);
 
-        auto title = CCLabelBMFont::create("HELPER CHAT", "goldFont.fnt");
-        title->setScale(0.62f);
+        auto title = CCLabelBMFont::create("HELPER AI CHAT", "goldFont.fnt");
+        title->setScale(0.60f);
         title->setPosition({ left + width / 2.f + 10.f, bottom + height - 24.f });
         this->addChild(title, 3);
 
@@ -279,7 +337,7 @@ protected:
         float sendBtnWidth = 56.f;
         float inputWidth = width - sendBtnWidth - 36.f;
 
-        m_input = TextInput::create(inputWidth, "Message...", "chatFont.fnt");
+        m_input = TextInput::create(inputWidth, "Ask Helper AI...", "chatFont.fnt");
         m_input->setAnchorPoint({ 0.f, 0.5f });
         m_input->setPosition({ left + 14.f, bottomBarY });
         this->addChild(m_input, 5);
@@ -313,7 +371,7 @@ protected:
         m_messagesContainer->setPosition({ 0.f, 0.f });
         this->addChild(m_messagesContainer, 4);
 
-        pushMessage("Helper", "Try: Happy, Unhappy, or Love!", false);
+        pushMessage("Helper", "AI ready! Set API key in Mod Settings or type Happy/Unhappy/Love.", false);
 
         this->setKeypadEnabled(true);
         return true;
@@ -352,7 +410,92 @@ protected:
 
     void pushMessage(std::string const& sender, std::string const& text, bool isUser) {
         m_history.push_back({ sender, text, isUser });
+        m_scrollOffset = m_maxScroll;
         rebuildMessages();
+    }
+
+    void applyMoodTagAndClean(std::string& reply) {
+        std::string trimmed = trimCopy(reply);
+        std::string upperStart = trimmed.substr(0, std::min<size_t>(12, trimmed.size()));
+        for (char& c : upperStart) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+
+        if (upperStart.rfind("[HAPPY]", 0) == 0) {
+            if (m_helperCube) m_helperCube->setMood(HelperMood::Happy, true);
+            reply = trimCopy(trimmed.substr(7));
+        } else if (upperStart.rfind("[UNHAPPY]", 0) == 0) {
+            if (m_helperCube) m_helperCube->setMood(HelperMood::Unhappy, true);
+            reply = trimCopy(trimmed.substr(9));
+        } else if (upperStart.rfind("[LOVE]", 0) == 0) {
+            if (m_helperCube) m_helperCube->setMood(HelperMood::Love, true);
+            reply = trimCopy(trimmed.substr(6));
+        }
+    }
+
+    void askAiAgent(std::string const& userPrompt) {
+        auto mod = Mod::get();
+        std::string endpoint = mod->getSettingValue<std::string>("ai-api-url");
+        std::string apiKey = mod->getSettingValue<std::string>("ai-api-key");
+        std::string model = mod->getSettingValue<std::string>("ai-model");
+
+        if (apiKey.empty()) {
+            if (m_helperCube) m_helperCube->setMood(HelperMood::Unhappy, true);
+            pushMessage("Helper", "No API key set! Open GD Helper settings and add your AI API Key.", false);
+            return;
+        }
+
+        if (endpoint.empty()) endpoint = "https://api.openai.com/v1/chat/completions";
+        if (model.empty()) model = "gpt-4o-mini";
+
+        m_waitingAi = true;
+        pushMessage("Helper", "Thinking...", false);
+        size_t thinkingIdx = m_history.size() - 1;
+
+        std::string systemPrompt =
+            "You are Helper, a friendly AI assistant inside the Geometry Dash level editor. "
+            "Give concise, practical answers about GD level building, triggers (Move, Alpha, Rotate, Spawn, Pulse), groups, layers, and optimization. "
+            "Optionally start your reply with [HAPPY], [UNHAPPY], or [LOVE] to express emotion.";
+
+        std::string body =
+            "{\"model\":\"" + escapeJson(model) + "\","
+            "\"messages\":["
+            "{\"role\":\"system\",\"content\":\"" + escapeJson(systemPrompt) + "\"},"
+            "{\"role\":\"user\",\"content\":\"" + escapeJson(userPrompt) + "\"}"
+            "],"
+            "\"max_tokens\":180}";
+
+        auto req = web::WebRequest();
+        req.header("Authorization", "Bearer " + apiKey);
+        req.header("Content-Type", "application/json");
+        req.bodyString(body);
+
+        Ref<HelperChatPopup> safeSelf = this;
+
+        m_aiTask.spawn(
+            req.post(endpoint),
+            [safeSelf, thinkingIdx](web::WebResponse response) {
+                if (!safeSelf) return;
+                safeSelf->m_waitingAi = false;
+
+                std::string finalText;
+                if (response.ok()) {
+                    auto raw = response.string().unwrapOr("");
+                    std::string parsed = extractAssistantContent(raw);
+                    finalText = parsed.empty() ? "Empty response from AI." : parsed;
+                    safeSelf->applyMoodTagAndClean(finalText);
+                } else {
+                    if (safeSelf->m_helperCube) safeSelf->m_helperCube->setMood(HelperMood::Unhappy, true);
+                    finalText = "AI request error (" + std::to_string(response.code()) + ").";
+                }
+
+                if (thinkingIdx < safeSelf->m_history.size()) {
+                    safeSelf->m_history[thinkingIdx].text = finalText;
+                    safeSelf->m_scrollOffset = safeSelf->m_maxScroll;
+                    safeSelf->rebuildMessages();
+                } else {
+                    safeSelf->pushMessage("Helper", finalText, false);
+                }
+            }
+        );
     }
 
     void rebuildMessages() {
@@ -446,7 +589,9 @@ protected:
     }
 
     void onSend(CCObject*) {
-        std::string text = m_input->getString();
+        if (m_waitingAi) return;
+
+        std::string text = trimCopy(m_input->getString());
         if (text.empty()) return;
 
         m_input->setString("");
@@ -456,21 +601,20 @@ protected:
         if (cmd == "happy") {
             if (m_helperCube) m_helperCube->setMood(HelperMood::Happy, true);
             pushMessage("Helper", "Yay! Building cool levels makes me happy!", false);
+            return;
         }
-        else if (cmd == "unhappy") {
+        if (cmd == "unhappy") {
             if (m_helperCube) m_helperCube->setMood(HelperMood::Unhappy, true);
             pushMessage("Helper", "Aww... too many ungrouped objects...", false);
+            return;
         }
-        else if (cmd == "love") {
+        if (cmd == "love") {
             if (m_helperCube) m_helperCube->setMood(HelperMood::Love, true);
             pushMessage("Helper", "Sending love to creators!", false);
-        }
-        else {
-            pushMessage("Helper", "Got it! Try commands: Happy, Unhappy, Love.", false);
+            return;
         }
 
-        m_scrollOffset = m_maxScroll;
-        rebuildMessages();
+        askAiAgent(text);
     }
 
     void onClose(CCObject*) {
