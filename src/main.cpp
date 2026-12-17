@@ -88,29 +88,29 @@ public:
             accentCol = { 80, 145, 220, 255 };
         } else if (m_mood == HelperMood::Love) {
             bodyCol = { 255, 115, 175, 255 };
-            accentCol = { 255, 55, 125, 255 };
+            accentCol = { 255, 50, 120, 255 };
         }
 
         float half = m_size * 0.5f;
-        float b = 2.f; // толщина обводки
+        float b = 2.f;
 
-        auto addRect = [&](float cx, float cy, float w, float h, ccColor4B col, int z) {
+        auto addRect = [&](CCNode* parent, float cx, float cy, float w, float h, ccColor4B col, int z) {
             auto r = CCLayerColor::create(col, w, h);
             r->ignoreAnchorPointForPosition(false);
             r->setAnchorPoint({ 0.5f, 0.5f });
             r->setPosition({ cx, cy });
-            m_cubeRoot->addChild(r, z);
+            parent->addChild(r, z);
             return r;
         };
 
         // Заливка тела куба
-        addRect(0.f, 0.f, m_size - b * 2.f, m_size - b * 2.f, bodyCol, 0);
+        addRect(m_cubeRoot, 0.f, 0.f, m_size - b * 2.f, m_size - b * 2.f, bodyCol, 0);
 
-        // Четыре стороны чёрной рамки — всегда полные и ровные
-        addRect(0.f, half - b * 0.5f, m_size, b, borderCol, 2);        // верх
-        addRect(0.f, -half + b * 0.5f, m_size, b, borderCol, 2);       // низ
-        addRect(-half + b * 0.5f, 0.f, b, m_size, borderCol, 2);       // лево
-        addRect(half - b * 0.5f, 0.f, b, m_size, borderCol, 2);        // право
+        // Четыре стороны чёрной рамки
+        addRect(m_cubeRoot, 0.f, half - b * 0.5f, m_size, b, borderCol, 2);
+        addRect(m_cubeRoot, 0.f, -half + b * 0.5f, m_size, b, borderCol, 2);
+        addRect(m_cubeRoot, -half + b * 0.5f, 0.f, b, m_size, borderCol, 2);
+        addRect(m_cubeRoot, half - b * 0.5f, 0.f, b, m_size, borderCol, 2);
 
         float eyeW = 4.f;
         float eyeH = 4.f;
@@ -125,17 +125,14 @@ public:
             float curEyeH = std::max(2.f, eyeH * eHScale);
             float curMouthW = std::max(6.f, mouthW * mWScale);
 
-            // Левый глаз в рамке
-            addRect(-eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 3);
-            addRect(-eyeX, eOffsetY, eyeW, curEyeH, accentCol, 4);
+            addRect(m_cubeRoot, -eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 3);
+            addRect(m_cubeRoot, -eyeX, eOffsetY, eyeW, curEyeH, accentCol, 4);
 
-            // Правый глаз в рамке
-            addRect(eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 3);
-            addRect(eyeX, eOffsetY, eyeW, curEyeH, accentCol, 4);
+            addRect(m_cubeRoot, eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 3);
+            addRect(m_cubeRoot, eyeX, eOffsetY, eyeW, curEyeH, accentCol, 4);
 
-            // Рот-полоска в рамке
-            addRect(0.f, mOffsetY, curMouthW + 2.f, mouthH + 2.f, borderCol, 3);
-            addRect(0.f, mOffsetY, curMouthW, mouthH, accentCol, 4);
+            addRect(m_cubeRoot, 0.f, mOffsetY, curMouthW + 2.f, mouthH + 2.f, borderCol, 3);
+            addRect(m_cubeRoot, 0.f, mOffsetY, curMouthW, mouthH, accentCol, 4);
         };
 
         if (m_mood == HelperMood::Happy) {
@@ -143,12 +140,7 @@ public:
         } else if (m_mood == HelperMood::Unhappy) {
             drawEyesAndMouth(eyeY - 0.5f, 1.0f, mouthY - 0.5f, 0.75f);
         } else if (m_mood == HelperMood::Love) {
-            drawEyesAndMouth(eyeY + 0.5f, 1.0f, mouthY, 0.85f);
-            auto heartLbl = CCLabelBMFont::create("<3", "goldFont.fnt");
-            heartLbl->setScale(0.24f);
-            heartLbl->setColor({ 255, 65, 130 });
-            heartLbl->setPosition({ 0.f, mouthY + 0.5f });
-            m_cubeRoot->addChild(heartLbl, 5);
+            drawEyesAndMouth(eyeY + 0.5f, 0.80f, mouthY + 0.5f, 1.0f);
         } else {
             drawEyesAndMouth(eyeY, 1.0f, mouthY, 1.0f);
         }
@@ -172,25 +164,54 @@ public:
     }
 
     void spawnHeart() {
-        CCNode* heartNode = nullptr;
-        if (auto spr = CCSprite::createWithSpriteFrameName("gj_heart_001.png")) {
-            spr->setScale(0.65f);
-            heartNode = spr;
-        } else {
-            auto lbl = CCLabelBMFont::create("<3", "goldFont.fnt");
-            lbl->setScale(0.45f);
-            lbl->setColor({ 255, 70, 135 });
-            heartNode = lbl;
-        }
+        auto heart = CCNode::create();
+        heart->setPosition({ m_size * 0.5f, m_size + 7.f });
+        this->addChild(heart, 10);
 
-        heartNode->setPosition({ m_size * 0.5f, m_size + 2.f });
-        this->addChild(heartNode, 10);
+        float px = 2.2f;
+        ccColor4B fill = { 255, 55, 125, 255 };
+        ccColor4B out = { 10, 10, 12, 255 };
 
-        auto moveUp = CCMoveBy::create(0.75f, { 0.f, 22.f });
-        auto fadeOut = CCFadeOut::create(0.75f);
-        auto spawnAct = CCSpawn::create(moveUp, fadeOut, nullptr);
+        auto addCell = [&](float gx, float gy, ccColor4B col, int z) {
+            auto cell = CCLayerColor::create(col, px, px);
+            cell->ignoreAnchorPointForPosition(false);
+            cell->setAnchorPoint({ 0.5f, 0.5f });
+            cell->setPosition({ gx * px, gy * px });
+            heart->addChild(cell, z);
+        };
+
+        // Пиксельное сердечко 5x4
+        addCell(-1.f, 1.f, fill, 1);
+        addCell( 1.f, 1.f, fill, 1);
+        addCell(-2.f, 0.f, fill, 1);
+        addCell(-1.f, 0.f, fill, 1);
+        addCell( 0.f, 0.f, fill, 1);
+        addCell( 1.f, 0.f, fill, 1);
+        addCell( 2.f, 0.f, fill, 1);
+        addCell(-1.f,-1.f, fill, 1);
+        addCell( 0.f,-1.f, fill, 1);
+        addCell( 1.f,-1.f, fill, 1);
+        addCell( 0.f,-2.f, fill, 1);
+
+        // Тёмный контур по краям
+        addCell(-1.f, 2.f, out, 0);
+        addCell( 1.f, 2.f, out, 0);
+        addCell( 0.f, 1.f, out, 0);
+        addCell(-2.f, 1.f, out, 0);
+        addCell( 2.f, 1.f, out, 0);
+        addCell(-3.f, 0.f, out, 0);
+        addCell( 3.f, 0.f, out, 0);
+        addCell(-2.f,-1.f, out, 0);
+        addCell( 2.f,-1.f, out, 0);
+        addCell(-1.f,-2.f, out, 0);
+        addCell( 1.f,-2.f, out, 0);
+        addCell( 0.f,-3.f, out, 0);
+
+        auto moveUp = CCMoveBy::create(0.75f, { 0.f, 16.f });
+        auto scaleUp = CCScaleTo::create(0.75f, 1.25f);
+        auto spawnAct = CCSpawn::create(moveUp, scaleUp, nullptr);
         auto removeAct = CCRemoveSelf::create(true);
-        heartNode->runAction(CCSequence::create(spawnAct, removeAct, nullptr));
+        heart->runAction(CCSequence::create(spawnAct, removeAct, nullptr));
     }
 
     static HelperCubeWidget* create(float size = 26.f) {
@@ -233,7 +254,6 @@ protected:
         panel->setPosition({ left, bottom });
         this->addChild(panel, 1);
 
-        // Кубик полностью внутри шапки окна, без заезда на верхнюю рамку
         m_helperCube = HelperCubeWidget::create(24.f);
         m_helperCube->setPosition({ left + 30.f, bottom + height - 25.f });
         this->addChild(m_helperCube, 5);
