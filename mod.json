@@ -1,12 +1,33 @@
 {
 	"geode": "6.1.0",
 	"gd": {
-		"android": "2.2091",
-		"win": "2.2091"
+		"android": "2.2091"
 	},
 	"version": "v1.0.0",
 	"id": "mistergems.gd_helper",
 	"name": "GD Helper",
-	"developer": "MisterGems",
-	"description": "Кнопка Helper и мини-чат прямо в редакторе"
+	"developers": [
+		"MisterGems"
+	],
+	"description": "AI editor helper with an animated GD cube and mood reactions.",
+	"settings": {
+		"ai-api-url": {
+			"type": "string",
+			"name": "AI Endpoint URL",
+			"description": "OpenAI-compatible /chat/completions URL",
+			"default": "https://api.openai.com/v1/chat/completions"
+		},
+		"ai-api-key": {
+			"type": "string",
+			"name": "AI API Key",
+			"description": "Your API key for the AI agent",
+			"default": ""
+		},
+		"ai-model": {
+			"type": "string",
+			"name": "AI Model",
+			"description": "Model name",
+			"default": "gpt-4o-mini"
+		}
+	}
 }
