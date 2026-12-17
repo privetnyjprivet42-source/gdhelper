@@ -102,7 +102,6 @@ public:
             return box;
         };
 
-        // Чёрная обводка куба + жёлтое тело внутри неё
         addBox(0.f, 0.f, m_size, m_size, borderCol, 0);
         addBox(0.f, 0.f, m_size - borderT * 2.f, m_size - borderT * 2.f, bodyCol, 1);
 
@@ -119,15 +118,12 @@ public:
             float curEyeH = std::max(2.f, eyeH * eHScale);
             float curMouthW = std::max(6.f, mouthW * mWScale);
 
-            // Левый глаз в чёрной рамке
             addBox(-eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 2);
             addBox(-eyeX, eOffsetY, eyeW, curEyeH, accentCol, 3);
 
-            // Правый глаз в чёрной рамке
             addBox(eyeX, eOffsetY, eyeW + 2.f, curEyeH + 2.f, borderCol, 2);
             addBox(eyeX, eOffsetY, eyeW, curEyeH, accentCol, 3);
 
-            // Рот-полоска в чёрной рамке
             addBox(0.f, mOffsetY, curMouthW + 2.f, mouthH + 2.f, borderCol, 2);
             addBox(0.f, mOffsetY, curMouthW, mouthH, accentCol, 3);
         };
@@ -227,7 +223,6 @@ protected:
         panel->setPosition({ left, bottom });
         this->addChild(panel, 1);
 
-        // Кубик аккуратно внутри шапки панели
         m_helperCube = HelperCubeWidget::create(24.f);
         m_helperCube->setPosition({ left + 28.f, bottom + height - 22.f });
         this->addChild(m_helperCube, 5);
@@ -448,15 +443,22 @@ protected:
     }
 
     void onClose(CCObject*) {
-        // Прячем окно, сохраняя историю чата и эмоцию куба в рамках текущей сессии редактора
-        this->setVisible(false);
+        hidePopup();
     }
 
     void keyBackClicked() override {
-        this->setVisible(false);
+        hidePopup();
     }
 
 public:
+    void showPopup() {
+        this->setVisible(true);
+    }
+
+    void hidePopup() {
+        this->setVisible(false);
+    }
+
     static HelperChatPopup* create(float width = 350.f, float height = 235.f) {
         auto ret = new HelperChatPopup();
         if (ret && ret->init(width, height)) {
@@ -508,7 +510,7 @@ class $modify(MyEditorUI, EditorUI) {
                     scene->addChild(fields->m_chatPopup, 100);
                 }
             }
-            fields->m_chatPopup->setVisible(true);
+            fields->m_chatPopup->showPopup();
         }
     }
 
