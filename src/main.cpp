@@ -1,6 +1,7 @@
 #include <Geode/Geode.hpp>
 #include <Geode/modify/EditorUI.hpp>
 #include <Geode/ui/TextInput.hpp>
+#include <algorithm>
 #include <vector>
 
 using namespace geode::prelude;
@@ -25,11 +26,9 @@ protected:
 
         auto winSize = CCDirector::get()->getWinSize();
 
-        // Затемнение фона
         auto dim = CCLayerColor::create({ 0, 0, 0, 140 }, winSize.width, winSize.height);
-        this->addChild(dim);
+        this->addChild(dim, 0);
 
-        // Главное окно по центру экрана
         float left = (winSize.width - width) / 2.f;
         float bottom = (winSize.height - height) / 2.f;
 
@@ -37,18 +36,16 @@ protected:
         panel->setContentSize({ width, height });
         panel->setAnchorPoint({ 0.f, 0.f });
         panel->setPosition({ left, bottom });
-        this->addChild(panel);
+        this->addChild(panel, 1);
 
-        // Заголовок
         auto title = CCLabelBMFont::create("HELPER CHAT", "goldFont.fnt");
         title->setScale(0.65f);
         title->setPosition({ left + width / 2.f, bottom + height - 18.f });
-        this->addChild(title, 2);
+        this->addChild(title, 3);
 
-        // Кнопки окна
         auto menu = CCMenu::create();
         menu->setPosition({ 0.f, 0.f });
-        this->addChild(menu, 5);
+        this->addChild(menu, 6);
 
         auto closeSpr = CCSprite::createWithSpriteFrameName("GJ_closeBtn_001.png");
         closeSpr->setScale(0.72f);
@@ -58,15 +55,14 @@ protected:
         closeBtn->setPosition({ left + width - 10.f, bottom + height - 10.f });
         menu->addChild(closeBtn);
 
-        // Нижняя строка: поле ввода + кнопка отправки
         float bottomBarY = bottom + 26.f;
-        float sendBtnWidth = 52.f;
+        float sendBtnWidth = 56.f;
         float inputWidth = width - sendBtnWidth - 36.f;
 
         m_input = TextInput::create(inputWidth, "Message...", "chatFont.fnt");
         m_input->setAnchorPoint({ 0.f, 0.5f });
         m_input->setPosition({ left + 14.f, bottomBarY });
-        this->addChild(m_input, 3);
+        this->addChild(m_input, 5);
 
         auto sendSpr = ButtonSprite::create("Send", "goldFont.fnt", "GJ_button_01.png", 0.55f);
         auto sendBtn = CCMenuItemSpriteExtra::create(
@@ -75,7 +71,6 @@ protected:
         sendBtn->setPosition({ left + width - 34.f, bottomBarY });
         menu->addChild(sendBtn);
 
-        // Область чата между заголовком и строкой ввода
         float chatLeft = left + 14.f;
         float chatBottom = bottom + 48.f;
         float chatWidth = width - 28.f;
@@ -85,31 +80,16 @@ protected:
 
         auto chatBg = CCScale9Sprite::create("square02b_001.png");
         chatBg->setColor({ 15, 18, 24 });
-        chatBg->setOpacity(175);
+        chatBg->setOpacity(185);
         chatBg->setContentSize({ chatWidth, chatHeight });
         chatBg->setAnchorPoint({ 0.f, 0.f });
         chatBg->setPosition({ chatLeft, chatBottom });
-        this->addChild(chatBg, 1);
-
-        // Жёсткая маска, чтобы текст никогда не вылезал за пределы чата
-        auto stencil = CCDrawNode::create();
-        CCPoint rectPoly[4] = {
-            { chatLeft, chatBottom },
-            { chatLeft + chatWidth, chatBottom },
-            { chatLeft + chatWidth, chatBottom + chatHeight },
-            { chatLeft, chatBottom + chatHeight }
-        };
-        stencil->drawPolygon(rectPoly, 4, { 1.f, 1.f, 1.f, 1.f }, 0.f, { 0.f, 0.f, 0.f, 0.f });
-
-        auto clipper = CCClippingNode::create(stencil);
-        clipper->setAlphaThreshold(0.05f);
-        this->addChild(clipper, 2);
+        this->addChild(chatBg, 2);
 
         m_messagesContainer = CCNode::create();
         m_messagesContainer->setPosition({ 0.f, 0.f });
-        clipper->addChild(m_messagesContainer);
+        this->addChild(m_messagesContainer, 4);
 
-        // Стартовое сообщение
         pushMessage("Helper", "Ask me anything about GD editor!", false);
 
         this->setTouchEnabled(true);
@@ -127,17 +107,17 @@ protected:
 
         float padX = 8.f;
         float bubbleMaxW = m_chatRect.size.width * 0.78f;
-        float y = m_chatRect.origin.y + m_chatRect.size.height - 8.f + m_scrollOffset;
+        float topLimit = m_chatRect.origin.y + m_chatRect.size.height - 4.f;
+        float bottomLimit = m_chatRect.origin.y + 4.f;
+        float y = topLimit - 4.f + m_scrollOffset;
         float totalContentHeight = 8.f;
 
         for (auto const& msg : m_history) {
-            // Заголовок отправителя
             std::string header = msg.isUser ? "You" : msg.sender;
             auto nameLbl = CCLabelBMFont::create(header.c_str(), "goldFont.fnt");
             nameLbl->setScale(0.36f);
             nameLbl->setAnchorPoint({ msg.isUser ? 1.f : 0.f, 1.f });
 
-            // Текст сообщения
             auto bodyLbl = CCLabelBMFont::create(msg.text.c_str(), "bigFont.fnt");
             bodyLbl->setScale(0.38f);
             bodyLbl->limitLabelWidth(bubbleMaxW - 14.f, 0.38f, 0.22f);
@@ -154,37 +134,37 @@ protected:
                 ? (m_chatRect.origin.x + m_chatRect.size.width - padX - boxW)
                 : (m_chatRect.origin.x + padX);
 
-            // "Пузырёк" сообщения
-            auto bubble = CCScale9Sprite::create("square02b_001.png");
-            bubble->setContentSize({ boxW, boxH });
-            bubble->setAnchorPoint({ 0.f, 1.f });
-            bubble->setPosition({ boxX, y });
-            bubble->setOpacity(140);
-            bubble->setColor(msg.isUser ? ccColor3B{ 45, 75, 120 } : ccColor3B{ 35, 55, 45 });
-            m_messagesContainer->addChild(bubble);
+            float boxBottom = y - boxH;
+            totalContentHeight += (boxH + 8.f);
 
-            nameLbl->setPosition({
-                msg.isUser ? (boxX + boxW - 7.f) : (boxX + 7.f),
-                y - 4.f
-            });
-            m_messagesContainer->addChild(nameLbl);
+            // Рисуем сообщение только если оно попадает в область чата
+            if (y >= bottomLimit && boxBottom <= topLimit) {
+                auto bubble = CCScale9Sprite::create("square02b_001.png");
+                bubble->setContentSize({ boxW, boxH });
+                bubble->setAnchorPoint({ 0.f, 1.f });
+                bubble->setPosition({ boxX, y });
+                bubble->setOpacity(160);
+                bubble->setColor(msg.isUser ? ccColor3B{ 45, 75, 120 } : ccColor3B{ 35, 55, 45 });
+                m_messagesContainer->addChild(bubble);
 
-            bodyLbl->setPosition({ boxX + 7.f, y - 4.f - nameH });
-            m_messagesContainer->addChild(bodyLbl);
+                nameLbl->setPosition({
+                    msg.isUser ? (boxX + boxW - 7.f) : (boxX + 7.f),
+                    y - 4.f
+                });
+                m_messagesContainer->addChild(nameLbl);
+
+                bodyLbl->setPosition({ boxX + 7.f, y - 4.f - nameH });
+                m_messagesContainer->addChild(bodyLbl);
+            }
 
             y -= (boxH + 8.f);
-            totalContentHeight += (boxH + 8.f);
         }
 
         m_maxScroll = std::max(0.f, totalContentHeight - m_chatRect.size.height);
     }
 
     bool ccTouchBegan(CCTouch* touch, CCEvent* event) override {
-        auto loc = touch->getLocation();
-        if (m_chatRect.containsPoint(loc)) {
-            return true;
-        }
-        return true; // Блокируем клики по редактору под окном
+        return true;
     }
 
     void ccTouchMoved(CCTouch* touch, CCEvent* event) override {
