@@ -84,7 +84,6 @@ public:
         m_mood = mood;
         m_faceLayer->removeAllChildren();
 
-        // Цвет куба под настроение
         switch (m_mood) {
             case HelperMood::Happy:
                 m_cubeBody->setColor({ 80, 230, 105 });
@@ -101,7 +100,6 @@ public:
                 break;
         }
 
-        // Глаза из GD (белые квадратики/иконки как у классических кубов GD)
         auto makeEye = [&](float x, float y, float w, float h, ccColor3B col = { 255, 255, 255 }) {
             auto eye = CCLayerColor::create(col, w, h);
             eye->setAnchorPoint({ 0.5f, 0.5f });
@@ -122,7 +120,6 @@ public:
         float eyeOffsetY = m_size * 0.06f;
 
         if (m_mood == HelperMood::Happy) {
-            // Радостные прищуренные/сияющие глазки и улыбка
             makeEye(-eyeOffsetX, eyeOffsetY + 1.f, 7.f, 5.f, { 255, 250, 140 });
             makeEye(eyeOffsetX, eyeOffsetY + 1.f, 7.f, 5.f, { 255, 250, 140 });
             makePupil(-eyeOffsetX, eyeOffsetY + 2.f, 5.f, 2.f, { 40, 120, 50 });
@@ -134,7 +131,6 @@ public:
             m_faceLayer->addChild(smile, 2);
         }
         else if (m_mood == HelperMood::Unhappy) {
-            // Грустные глаза со зрачками вниз и опущенные уголки
             makeEye(-eyeOffsetX, eyeOffsetY - 1.f, 7.f, 7.f, { 220, 230, 255 });
             makeEye(eyeOffsetX, eyeOffsetY - 1.f, 7.f, 7.f, { 220, 230, 255 });
             makePupil(-eyeOffsetX, eyeOffsetY - 2.5f, 3.5f, 3.5f);
@@ -146,7 +142,6 @@ public:
             m_faceLayer->addChild(frown, 2);
         }
         else if (m_mood == HelperMood::Love) {
-            // Влюблённые глазки
             makeEye(-eyeOffsetX, eyeOffsetY + 1.f, 7.5f, 7.5f, { 255, 190, 220 });
             makeEye(eyeOffsetX, eyeOffsetY + 1.f, 7.5f, 7.5f, { 255, 190, 220 });
             makePupil(-eyeOffsetX, eyeOffsetY + 1.5f, 4.f, 4.f, { 210, 35, 95 });
@@ -159,7 +154,6 @@ public:
             m_faceLayer->addChild(heartLbl, 3);
         }
         else {
-            // Обычные глаза куба GD
             makeEye(-eyeOffsetX, eyeOffsetY, 7.f, 7.f);
             makeEye(eyeOffsetX, eyeOffsetY, 7.f, 7.f);
             makePupil(-eyeOffsetX + 0.5f, eyeOffsetY, 3.5f, 3.5f);
@@ -172,12 +166,20 @@ public:
             m_cubeBody->setScale(1.f);
             m_faceLayer->setScale(1.f);
 
-            auto stretch = CCScaleTo::create(0.08f, 1.15f, 0.85f);
-            auto jumpUp = CCScaleTo::create(0.10f, 0.90f, 1.15f);
-            auto back = CCScaleTo::create(0.10f, 1.f, 1.f);
-            auto seq = CCSequence::create(stretch, jumpUp, back, nullptr);
-            m_cubeBody->runAction(seq);
-            m_faceLayer->runAction(seq->copy());
+            auto bodySeq = CCSequence::create(
+                CCScaleTo::create(0.08f, 1.15f, 0.85f),
+                CCScaleTo::create(0.10f, 0.90f, 1.15f),
+                CCScaleTo::create(0.10f, 1.f, 1.f),
+                nullptr
+            );
+            auto faceSeq = CCSequence::create(
+                CCScaleTo::create(0.08f, 1.15f, 0.85f),
+                CCScaleTo::create(0.10f, 0.90f, 1.15f),
+                CCScaleTo::create(0.10f, 1.f, 1.f),
+                nullptr
+            );
+            m_cubeBody->runAction(bodySeq);
+            m_faceLayer->runAction(faceSeq);
 
             if (m_mood == HelperMood::Love) {
                 spawnHeart();
@@ -246,7 +248,6 @@ protected:
         panel->setPosition({ left, bottom });
         this->addChild(panel, 1);
 
-        // Куб-помощник в шапке окна
         m_helperCube = HelperCubeWidget::create(28.f);
         m_helperCube->setAnchorPoint({ 0.5f, 0.5f });
         m_helperCube->setPosition({ left + 30.f, bottom + height - 20.f });
