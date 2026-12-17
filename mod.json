@@ -1,0 +1,12 @@
+{
+	"geode": "4.0.0",
+	"gd": {
+		"android": "2.2074",
+		"win": "2.2074"
+	},
+	"version": "v1.0.0",
+	"id": "mistergems.gd_helper",
+	"name": "GD Helper",
+	"developer": "MisterGems",
+	"description": "Кнопка Helper и мини-чат прямо в редакторе"
+}
