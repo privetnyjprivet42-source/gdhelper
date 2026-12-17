@@ -53,8 +53,7 @@ public:
 
 class HelperCubeWidget : public CCNode {
 protected:
-    CCScale9Sprite* m_cubeBody = nullptr;
-    CCNode* m_faceLayer = nullptr;
+    CCNode* m_cubeRoot = nullptr;
     HelperMood m_mood = HelperMood::Neutral;
     float m_size = 34.f;
 
@@ -65,17 +64,9 @@ public:
         this->setContentSize({ m_size, m_size });
         this->setAnchorPoint({ 0.5f, 0.5f });
 
-        m_cubeBody = CCScale9Sprite::create("square02b_001.png");
-        m_cubeBody->setContentSize({ m_size, m_size });
-        m_cubeBody->setAnchorPoint({ 0.5f, 0.5f });
-        m_cubeBody->setPosition({ m_size / 2.f, m_size / 2.f });
-        m_cubeBody->setColor({ 70, 210, 95 });
-        m_cubeBody->setOpacity(240);
-        this->addChild(m_cubeBody, 0);
-
-        m_faceLayer = CCNode::create();
-        m_faceLayer->setPosition({ m_size / 2.f, m_size / 2.f });
-        this->addChild(m_faceLayer, 1);
+        m_cubeRoot = CCNode::create();
+        m_cubeRoot->setPosition({ m_size / 2.f, m_size / 2.f });
+        this->addChild(m_cubeRoot, 1);
 
         setMood(HelperMood::Neutral, false);
         return true;
@@ -83,82 +74,86 @@ public:
 
     void setMood(HelperMood mood, bool animate = true) {
         m_mood = mood;
-        m_faceLayer->removeAllChildren();
+        m_cubeRoot->removeAllChildren();
 
-        switch (m_mood) {
-            case HelperMood::Happy:
-                m_cubeBody->setColor({ 80, 230, 105 });
-                break;
-            case HelperMood::Unhappy:
-                m_cubeBody->setColor({ 95, 120, 175 });
-                break;
-            case HelperMood::Love:
-                m_cubeBody->setColor({ 235, 95, 155 });
-                break;
-            case HelperMood::Neutral:
-            default:
-                m_cubeBody->setColor({ 70, 210, 95 });
-                break;
-        }
-
-        auto makeEye = [&](float x, float y, float w, float h, ccColor4B col = { 255, 255, 255, 255 }) {
-            auto eye = CCLayerColor::create(col, w, h);
-            eye->setAnchorPoint({ 0.5f, 0.5f });
-            eye->setPosition({ x, y });
-            m_faceLayer->addChild(eye, 2);
-            return eye;
-        };
-
-        auto makePupil = [&](float x, float y, float w, float h, ccColor4B col = { 20, 20, 25, 255 }) {
-            auto p = CCLayerColor::create(col, w, h);
-            p->setAnchorPoint({ 0.5f, 0.5f });
-            p->setPosition({ x, y });
-            m_faceLayer->addChild(p, 3);
-            return p;
-        };
-
-        float eyeOffsetX = m_size * 0.20f;
-        float eyeOffsetY = m_size * 0.06f;
+        ccColor4B borderCol = { 12, 12, 14, 255 };
+        ccColor4B bodyCol = { 255, 242, 0, 255 };
+        ccColor4B accentCol = { 0, 195, 255, 255 };
 
         if (m_mood == HelperMood::Happy) {
-            makeEye(-eyeOffsetX, eyeOffsetY + 1.f, 7.f, 5.f, { 255, 250, 140, 255 });
-            makeEye(eyeOffsetX, eyeOffsetY + 1.f, 7.f, 5.f, { 255, 250, 140, 255 });
-            makePupil(-eyeOffsetX, eyeOffsetY + 2.f, 5.f, 2.f, { 40, 120, 50, 255 });
-            makePupil(eyeOffsetX, eyeOffsetY + 2.f, 5.f, 2.f, { 40, 120, 50, 255 });
-
-            auto smile = CCLayerColor::create({ 255, 255, 255, 255 }, 11.f, 2.5f);
-            smile->setAnchorPoint({ 0.5f, 0.5f });
-            smile->setPosition({ 0.f, -m_size * 0.22f });
-            m_faceLayer->addChild(smile, 2);
+            bodyCol = { 255, 245, 35, 255 };
+            accentCol = { 45, 230, 130, 255 };
+        } else if (m_mood == HelperMood::Unhappy) {
+            bodyCol = { 215, 200, 50, 255 };
+            accentCol = { 80, 145, 220, 255 };
+        } else if (m_mood == HelperMood::Love) {
+            bodyCol = { 255, 120, 175, 255 };
+            accentCol = { 255, 55, 125, 255 };
         }
-        else if (m_mood == HelperMood::Unhappy) {
-            makeEye(-eyeOffsetX, eyeOffsetY - 1.f, 7.f, 7.f, { 220, 230, 255, 255 });
-            makeEye(eyeOffsetX, eyeOffsetY - 1.f, 7.f, 7.f, { 220, 230, 255, 255 });
-            makePupil(-eyeOffsetX, eyeOffsetY - 2.5f, 3.5f, 3.5f);
-            makePupil(eyeOffsetX, eyeOffsetY - 2.5f, 3.5f, 3.5f);
 
-            auto frown = CCLayerColor::create({ 210, 220, 245, 255 }, 9.f, 2.f);
-            frown->setAnchorPoint({ 0.5f, 0.5f });
-            frown->setPosition({ 0.f, -m_size * 0.24f });
-            m_faceLayer->addChild(frown, 2);
-        }
-        else if (m_mood == HelperMood::Love) {
-            makeEye(-eyeOffsetX, eyeOffsetY + 1.f, 7.5f, 7.5f, { 255, 190, 220, 255 });
-            makeEye(eyeOffsetX, eyeOffsetY + 1.f, 7.5f, 7.5f, { 255, 190, 220, 255 });
-            makePupil(-eyeOffsetX, eyeOffsetY + 1.5f, 4.f, 4.f, { 210, 35, 95, 255 });
-            makePupil(eyeOffsetX, eyeOffsetY + 1.5f, 4.f, 4.f, { 210, 35, 95, 255 });
+        auto addBox = [&](float cx, float cy, float w, float h, ccColor4B col, int z) {
+            auto box = CCLayerColor::create(col, w, h);
+            box->setAnchorPoint({ 0.5f, 0.5f });
+            box->setPosition({ cx, cy });
+            m_cubeRoot->addChild(box, z);
+            return box;
+        };
+
+        // Чёрная обводка куба + тело куба
+        addBox(0.f, 0.f, m_size, m_size, borderCol, 0);
+        addBox(0.f, 0.f, m_size - 4.f, m_size - 4.f, bodyCol, 1);
+
+        float eyeX = m_size * 0.22f;
+        float eyeY = m_size * 0.12f;
+        float eyeW = std::max(5.f, m_size * 0.20f);
+        float eyeH = std::max(5.f, m_size * 0.20f);
+        float mouthY = -m_size * 0.23f;
+        float mouthW = std::max(10.f, m_size * 0.54f);
+        float mouthH = std::max(3.f, m_size * 0.13f);
+
+        if (m_mood == HelperMood::Happy) {
+            // Радостные глаза и улыбка-полоска
+            addBox(-eyeX, eyeY + 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
+            addBox(-eyeX, eyeY + 1.f, eyeW, eyeH * 0.65f, accentCol, 3);
+
+            addBox(eyeX, eyeY + 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
+            addBox(eyeX, eyeY + 1.f, eyeW, eyeH * 0.65f, accentCol, 3);
+
+            addBox(0.f, mouthY + 1.f, mouthW + 2.f, mouthH + 2.f, borderCol, 2);
+            addBox(0.f, mouthY + 1.f, mouthW, mouthH, accentCol, 3);
+        } else if (m_mood == HelperMood::Unhappy) {
+            // Грустные глаза и опущенный рот
+            addBox(-eyeX, eyeY - 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
+            addBox(-eyeX, eyeY - 1.f, eyeW, eyeH, accentCol, 3);
+
+            addBox(eyeX, eyeY - 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
+            addBox(eyeX, eyeY - 1.f, eyeW, eyeH, accentCol, 3);
+
+            addBox(0.f, mouthY - 2.f, mouthW * 0.75f + 2.f, mouthH + 2.f, borderCol, 2);
+            addBox(0.f, mouthY - 2.f, mouthW * 0.75f, mouthH, accentCol, 3);
+        } else if (m_mood == HelperMood::Love) {
+            // Влюблённые глаза и сердечко на месте рта
+            addBox(-eyeX, eyeY + 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
+            addBox(-eyeX, eyeY + 1.f, eyeW, eyeH, accentCol, 3);
+
+            addBox(eyeX, eyeY + 1.f, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
+            addBox(eyeX, eyeY + 1.f, eyeW, eyeH, accentCol, 3);
 
             auto heartLbl = CCLabelBMFont::create("<3", "goldFont.fnt");
-            heartLbl->setScale(0.35f);
-            heartLbl->setColor({ 255, 95, 150 });
-            heartLbl->setPosition({ 0.f, -m_size * 0.22f });
-            m_faceLayer->addChild(heartLbl, 3);
-        }
-        else {
-            makeEye(-eyeOffsetX, eyeOffsetY, 7.f, 7.f);
-            makeEye(eyeOffsetX, eyeOffsetY, 7.f, 7.f);
-            makePupil(-eyeOffsetX + 0.5f, eyeOffsetY, 3.5f, 3.5f);
-            makePupil(eyeOffsetX + 0.5f, eyeOffsetY, 3.5f, 3.5f);
+            heartLbl->setScale(0.32f);
+            heartLbl->setColor({ 255, 65, 130 });
+            heartLbl->setPosition({ 0.f, mouthY });
+            m_cubeRoot->addChild(heartLbl, 4);
+        } else {
+            // Точно как на скриншоте: два голубых квадратных глаза и полоска-рот в чёрной рамке
+            addBox(-eyeX, eyeY, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
+            addBox(-eyeX, eyeY, eyeW, eyeH, accentCol, 3);
+
+            addBox(eyeX, eyeY, eyeW + 2.f, eyeH + 2.f, borderCol, 2);
+            addBox(eyeX, eyeY, eyeW, eyeH, accentCol, 3);
+
+            addBox(0.f, mouthY, mouthW + 2.f, mouthH + 2.f, borderCol, 2);
+            addBox(0.f, mouthY, mouthW, mouthH, accentCol, 3);
         }
 
         if (animate) {
@@ -187,7 +182,7 @@ public:
         } else {
             auto lbl = CCLabelBMFont::create("<3", "goldFont.fnt");
             lbl->setScale(0.55f);
-            lbl->setColor({ 255, 80, 140 });
+            lbl->setColor({ 255, 70, 135 });
             heartNode = lbl;
         }
 
