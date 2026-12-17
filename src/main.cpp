@@ -63,6 +63,7 @@ public:
         if (!CCNode::init()) return false;
         m_size = size;
         this->setContentSize({ m_size, m_size });
+        this->setAnchorPoint({ 0.5f, 0.5f });
 
         m_cubeBody = CCScale9Sprite::create("square02b_001.png");
         m_cubeBody->setContentSize({ m_size, m_size });
@@ -100,7 +101,7 @@ public:
                 break;
         }
 
-        auto makeEye = [&](float x, float y, float w, float h, ccColor3B col = { 255, 255, 255 }) {
+        auto makeEye = [&](float x, float y, float w, float h, ccColor4B col = { 255, 255, 255, 255 }) {
             auto eye = CCLayerColor::create(col, w, h);
             eye->setAnchorPoint({ 0.5f, 0.5f });
             eye->setPosition({ x, y });
@@ -108,7 +109,7 @@ public:
             return eye;
         };
 
-        auto makePupil = [&](float x, float y, float w, float h, ccColor3B col = { 20, 20, 25 }) {
+        auto makePupil = [&](float x, float y, float w, float h, ccColor4B col = { 20, 20, 25, 255 }) {
             auto p = CCLayerColor::create(col, w, h);
             p->setAnchorPoint({ 0.5f, 0.5f });
             p->setPosition({ x, y });
@@ -120,32 +121,32 @@ public:
         float eyeOffsetY = m_size * 0.06f;
 
         if (m_mood == HelperMood::Happy) {
-            makeEye(-eyeOffsetX, eyeOffsetY + 1.f, 7.f, 5.f, { 255, 250, 140 });
-            makeEye(eyeOffsetX, eyeOffsetY + 1.f, 7.f, 5.f, { 255, 250, 140 });
-            makePupil(-eyeOffsetX, eyeOffsetY + 2.f, 5.f, 2.f, { 40, 120, 50 });
-            makePupil(eyeOffsetX, eyeOffsetY + 2.f, 5.f, 2.f, { 40, 120, 50 });
+            makeEye(-eyeOffsetX, eyeOffsetY + 1.f, 7.f, 5.f, { 255, 250, 140, 255 });
+            makeEye(eyeOffsetX, eyeOffsetY + 1.f, 7.f, 5.f, { 255, 250, 140, 255 });
+            makePupil(-eyeOffsetX, eyeOffsetY + 2.f, 5.f, 2.f, { 40, 120, 50, 255 });
+            makePupil(eyeOffsetX, eyeOffsetY + 2.f, 5.f, 2.f, { 40, 120, 50, 255 });
 
-            auto smile = CCLayerColor::create({ 255, 255, 255 }, 11.f, 2.5f);
+            auto smile = CCLayerColor::create({ 255, 255, 255, 255 }, 11.f, 2.5f);
             smile->setAnchorPoint({ 0.5f, 0.5f });
             smile->setPosition({ 0.f, -m_size * 0.22f });
             m_faceLayer->addChild(smile, 2);
         }
         else if (m_mood == HelperMood::Unhappy) {
-            makeEye(-eyeOffsetX, eyeOffsetY - 1.f, 7.f, 7.f, { 220, 230, 255 });
-            makeEye(eyeOffsetX, eyeOffsetY - 1.f, 7.f, 7.f, { 220, 230, 255 });
+            makeEye(-eyeOffsetX, eyeOffsetY - 1.f, 7.f, 7.f, { 220, 230, 255, 255 });
+            makeEye(eyeOffsetX, eyeOffsetY - 1.f, 7.f, 7.f, { 220, 230, 255, 255 });
             makePupil(-eyeOffsetX, eyeOffsetY - 2.5f, 3.5f, 3.5f);
             makePupil(eyeOffsetX, eyeOffsetY - 2.5f, 3.5f, 3.5f);
 
-            auto frown = CCLayerColor::create({ 210, 220, 245 }, 9.f, 2.f);
+            auto frown = CCLayerColor::create({ 210, 220, 245, 255 }, 9.f, 2.f);
             frown->setAnchorPoint({ 0.5f, 0.5f });
             frown->setPosition({ 0.f, -m_size * 0.24f });
             m_faceLayer->addChild(frown, 2);
         }
         else if (m_mood == HelperMood::Love) {
-            makeEye(-eyeOffsetX, eyeOffsetY + 1.f, 7.5f, 7.5f, { 255, 190, 220 });
-            makeEye(eyeOffsetX, eyeOffsetY + 1.f, 7.5f, 7.5f, { 255, 190, 220 });
-            makePupil(-eyeOffsetX, eyeOffsetY + 1.5f, 4.f, 4.f, { 210, 35, 95 });
-            makePupil(eyeOffsetX, eyeOffsetY + 1.5f, 4.f, 4.f, { 210, 35, 95 });
+            makeEye(-eyeOffsetX, eyeOffsetY + 1.f, 7.5f, 7.5f, { 255, 190, 220, 255 });
+            makeEye(eyeOffsetX, eyeOffsetY + 1.f, 7.5f, 7.5f, { 255, 190, 220, 255 });
+            makePupil(-eyeOffsetX, eyeOffsetY + 1.5f, 4.f, 4.f, { 210, 35, 95, 255 });
+            makePupil(eyeOffsetX, eyeOffsetY + 1.5f, 4.f, 4.f, { 210, 35, 95, 255 });
 
             auto heartLbl = CCLabelBMFont::create("<3", "goldFont.fnt");
             heartLbl->setScale(0.35f);
@@ -161,25 +162,16 @@ public:
         }
 
         if (animate) {
-            m_cubeBody->stopAllActions();
-            m_faceLayer->stopAllActions();
-            m_cubeBody->setScale(1.f);
-            m_faceLayer->setScale(1.f);
+            this->stopAllActions();
+            this->setScale(1.f);
 
-            auto bodySeq = CCSequence::create(
+            auto seq = CCSequence::create(
                 CCScaleTo::create(0.08f, 1.15f, 0.85f),
                 CCScaleTo::create(0.10f, 0.90f, 1.15f),
                 CCScaleTo::create(0.10f, 1.f, 1.f),
                 nullptr
             );
-            auto faceSeq = CCSequence::create(
-                CCScaleTo::create(0.08f, 1.15f, 0.85f),
-                CCScaleTo::create(0.10f, 0.90f, 1.15f),
-                CCScaleTo::create(0.10f, 1.f, 1.f),
-                nullptr
-            );
-            m_cubeBody->runAction(bodySeq);
-            m_faceLayer->runAction(faceSeq);
+            this->runAction(seq);
 
             if (m_mood == HelperMood::Love) {
                 spawnHeart();
@@ -249,7 +241,6 @@ protected:
         this->addChild(panel, 1);
 
         m_helperCube = HelperCubeWidget::create(28.f);
-        m_helperCube->setAnchorPoint({ 0.5f, 0.5f });
         m_helperCube->setPosition({ left + 30.f, bottom + height - 20.f });
         this->addChild(m_helperCube, 5);
 
