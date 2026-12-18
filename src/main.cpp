@@ -15,11 +15,21 @@ struct ChatMsg {
     bool isUser;
 };
 
+struct TutorialCard {
+    std::string title;
+    std::string body;
+};
+
 enum class HelperMood {
     Neutral,
     Happy,
     Unhappy,
     Love
+};
+
+enum class PopupTab {
+    Chat,
+    Tutorials
 };
 
 static std::string toLowerCopy(std::string s) {
@@ -284,6 +294,9 @@ public:
 class HelperChatPopup : public CCLayer {
 protected:
     TextInput* m_input = nullptr;
+    CCMenuItemSpriteExtra* m_sendBtn = nullptr;
+    CCMenuItemSpriteExtra* m_chatTabBtn = nullptr;
+    CCMenuItemSpriteExtra* m_tutTabBtn = nullptr;
     ScissorChatNode* m_messagesContainer = nullptr;
     HelperCubeWidget* m_helperCube = nullptr;
     CCRect m_chatRect;
@@ -292,7 +305,9 @@ protected:
     bool m_draggingChat = false;
     bool m_touchRegistered = false;
     bool m_waitingAi = false;
+    PopupTab m_activeTab = PopupTab::Chat;
     std::vector<ChatMsg> m_history;
+    std::vector<TutorialCard> m_tutorials;
     TaskHolder<web::WebResponse> m_aiTask;
 
     bool init(float width, float height) {
@@ -316,9 +331,10 @@ protected:
         m_helperCube->setPosition({ left + 30.f, bottom + height - 25.f });
         this->addChild(m_helperCube, 5);
 
-        auto title = CCLabelBMFont::create("HELPER AI CHAT", "goldFont.fnt");
-        title->setScale(0.60f);
-        title->setPosition({ left + width / 2.f + 10.f, bottom + height - 24.f });
+        auto title = CCLabelBMFont::create("GD HELPER", "goldFont.fnt");
+        title->setScale(0.56f);
+        title->setAnchorPoint({ 0.f, 0.5f });
+        title->setPosition({ left + 50.f, bottom + height - 24.f });
         this->addChild(title, 3);
 
         auto menu = CCMenu::create();
@@ -333,6 +349,20 @@ protected:
         closeBtn->setPosition({ left + width - 10.f, bottom + height - 10.f });
         menu->addChild(closeBtn);
 
+        auto chatTabSpr = ButtonSprite::create("Chat", "goldFont.fnt", "GJ_button_01.png", 0.42f);
+        m_chatTabBtn = CCMenuItemSpriteExtra::create(
+            chatTabSpr, this, menu_selector(HelperChatPopup::onTabChat)
+        );
+        m_chatTabBtn->setPosition({ left + width - 122.f, bottom + height - 24.f });
+        menu->addChild(m_chatTabBtn);
+
+        auto tutTabSpr = ButtonSprite::create("Triggers", "goldFont.fnt", "GJ_button_04.png", 0.42f);
+        m_tutTabBtn = CCMenuItemSpriteExtra::create(
+            tutTabSpr, this, menu_selector(HelperChatPopup::onTabTutorials)
+        );
+        m_tutTabBtn->setPosition({ left + width - 58.f, bottom + height - 24.f });
+        menu->addChild(m_tutTabBtn);
+
         float bottomBarY = bottom + 26.f;
         float sendBtnWidth = 56.f;
         float inputWidth = width - sendBtnWidth - 36.f;
@@ -343,11 +373,11 @@ protected:
         this->addChild(m_input, 5);
 
         auto sendSpr = ButtonSprite::create("Send", "goldFont.fnt", "GJ_button_01.png", 0.55f);
-        auto sendBtn = CCMenuItemSpriteExtra::create(
+        m_sendBtn = CCMenuItemSpriteExtra::create(
             sendSpr, this, menu_selector(HelperChatPopup::onSend)
         );
-        sendBtn->setPosition({ left + width - 34.f, bottomBarY });
-        menu->addChild(sendBtn);
+        m_sendBtn->setPosition({ left + width - 34.f, bottomBarY });
+        menu->addChild(m_sendBtn);
 
         float chatLeft = left + 14.f;
         float chatBottom = bottom + 48.f;
@@ -371,10 +401,89 @@ protected:
         m_messagesContainer->setPosition({ 0.f, 0.f });
         this->addChild(m_messagesContainer, 4);
 
-        pushMessage("Helper", "AI ready! Set API key in Mod Settings or type Happy/Unhappy/Love.", false);
+        initTutorials();
+        pushMessage("Helper", "AI ready! Tap 'Triggers' above for offline guides & settings status.", false);
 
         this->setKeypadEnabled(true);
         return true;
+    }
+
+    void initTutorials() {
+        m_tutorials = {
+            {
+                "Move Trigger",
+                "Moves a Group (Target ID) by Move X / Move Y over Move Time.\n"
+                "Tip: 1 block = 30 units.\n"
+                "Common mistake: forgetting to assign the Group ID to your objects."
+            },
+            {
+                "Alpha Trigger",
+                "Changes Group Opacity from 0.00 (invisible) to 1.00 (visible) over Fade Time.\n"
+                "Tip: Set Opacity 0 with Fade Time 0 at the start to hide deco until needed."
+            },
+            {
+                "Rotate Trigger",
+                "Rotates Target Group ID around Center Group ID by Degrees.\n"
+                "Common mistake: leaving Center empty so objects spin in the wrong spot."
+            },
+            {
+                "Pulse Trigger",
+                "Flashes a Color ID or Group ID with a color/HSV tint for Fade In + Hold + Fade Out.\n"
+                "Tip: Use for beat sync without changing base colors permanently."
+            },
+            {
+                "Spawn Trigger",
+                "Activates another Group of triggers after a Delay.\n"
+                "Tip: Set 'Spawn Triggered' on the target triggers so they wait for Spawn."
+            },
+            {
+                "Toggle Trigger",
+                "Turns a Group ON or OFF (Activate Group checkbox).\n"
+                "Tip: Great for disabling invisible hitboxes or optimizing heavy sections."
+            },
+            {
+                "Follow Trigger",
+                "Makes Target Group copy the movement of Follow Group using X Mod / Y Mod.\n"
+                "Tip: Use 0.50 mod for smooth parallax background layers."
+            },
+            {
+                "Groups & Layers",
+                "Use Edit Group to link objects to triggers, and Editor Layers (L) to keep deco organized.\n"
+                "Tip: Always test your level with fewer active triggers for smoother FPS."
+            }
+        };
+    }
+
+    void updateTabVisuals() {
+        if (!m_chatTabBtn || !m_tutTabBtn) return;
+
+        bool isChat = (m_activeTab == PopupTab::Chat);
+        if (auto spr = ButtonSprite::create("Chat", "goldFont.fnt", isChat ? "GJ_button_01.png" : "GJ_button_04.png", 0.42f)) {
+            m_chatTabBtn->setNormalImage(spr);
+        }
+        if (auto spr = ButtonSprite::create("Triggers", "goldFont.fnt", isChat ? "GJ_button_04.png" : "GJ_button_01.png", 0.42f)) {
+            m_tutTabBtn->setNormalImage(spr);
+        }
+
+        if (m_input) m_input->setVisible(isChat);
+        if (m_sendBtn) m_sendBtn->setVisible(isChat);
+    }
+
+    void onTabChat(CCObject*) {
+        if (m_activeTab == PopupTab::Chat) return;
+        m_activeTab = PopupTab::Chat;
+        m_scrollOffset = m_maxScroll;
+        updateTabVisuals();
+        rebuildActiveView();
+    }
+
+    void onTabTutorials(CCObject*) {
+        if (m_activeTab == PopupTab::Tutorials) return;
+        m_activeTab = PopupTab::Tutorials;
+        m_scrollOffset = 0.f;
+        if (m_helperCube) m_helperCube->setMood(HelperMood::Happy, true);
+        updateTabVisuals();
+        rebuildActiveView();
     }
 
     void syncTouchDelegate() {
@@ -410,8 +519,10 @@ protected:
 
     void pushMessage(std::string const& sender, std::string const& text, bool isUser) {
         m_history.push_back({ sender, text, isUser });
-        m_scrollOffset = m_maxScroll;
-        rebuildMessages();
+        if (m_activeTab == PopupTab::Chat) {
+            m_scrollOffset = m_maxScroll;
+            rebuildActiveView();
+        }
     }
 
     void applyMoodTagAndClean(std::string& reply) {
@@ -476,26 +587,42 @@ protected:
                 if (!safeSelf) return;
                 safeSelf->m_waitingAi = false;
 
+                std::string raw = response.string().unwrapOr("");
                 std::string finalText;
+
                 if (response.ok()) {
-                    auto raw = response.string().unwrapOr("");
                     std::string parsed = extractAssistantContent(raw);
                     finalText = parsed.empty() ? "Empty response from AI." : parsed;
                     safeSelf->applyMoodTagAndClean(finalText);
                 } else {
                     if (safeSelf->m_helperCube) safeSelf->m_helperCube->setMood(HelperMood::Unhappy, true);
-                    finalText = "AI request error (" + std::to_string(response.code()) + ").";
+                    std::string shortErr = trimCopy(raw);
+                    if (shortErr.size() > 120) {
+                        shortErr = shortErr.substr(0, 120) + "...";
+                    }
+                    finalText = "AI request error (" + std::to_string(response.code()) + ")" +
+                                (shortErr.empty() ? "" : (": " + shortErr));
                 }
 
                 if (thinkingIdx < safeSelf->m_history.size()) {
                     safeSelf->m_history[thinkingIdx].text = finalText;
-                    safeSelf->m_scrollOffset = safeSelf->m_maxScroll;
-                    safeSelf->rebuildMessages();
+                    if (safeSelf->m_activeTab == PopupTab::Chat) {
+                        safeSelf->m_scrollOffset = safeSelf->m_maxScroll;
+                        safeSelf->rebuildActiveView();
+                    }
                 } else {
                     safeSelf->pushMessage("Helper", finalText, false);
                 }
             }
         );
+    }
+
+    void rebuildActiveView() {
+        if (m_activeTab == PopupTab::Tutorials) {
+            rebuildTutorials();
+        } else {
+            rebuildMessages();
+        }
     }
 
     void rebuildMessages() {
@@ -555,6 +682,74 @@ protected:
             y -= (boxH + 8.f);
         }
 
+        updateScrollThumb(totalContentHeight);
+    }
+
+    void rebuildTutorials() {
+        m_messagesContainer->removeAllChildren();
+
+        float padX = 8.f;
+        float cardW = m_chatRect.size.width - padX * 2.f - 6.f;
+        float topLimit = m_chatRect.origin.y + m_chatRect.size.height - 4.f;
+        float bottomLimit = m_chatRect.origin.y + 4.f;
+        float y = topLimit - 4.f + m_scrollOffset;
+        float totalContentHeight = 8.f;
+
+        auto mod = Mod::get();
+        std::string endpoint = mod->getSettingValue<std::string>("ai-api-url");
+        std::string apiKey = mod->getSettingValue<std::string>("ai-api-key");
+        std::string model = mod->getSettingValue<std::string>("ai-model");
+        std::string statusBody =
+            "Endpoint: " + (endpoint.empty() ? "default" : endpoint) + "\n"
+            "Model: " + (model.empty() ? "default" : model) + "\n"
+            "API Key: " + (apiKey.empty() ? "Empty (set in Geode Mod Settings)" : "Set");
+
+        std::vector<TutorialCard> cards;
+        cards.push_back({ "AI Settings Status", statusBody });
+        for (auto const& t : m_tutorials) cards.push_back(t);
+
+        for (size_t i = 0; i < cards.size(); ++i) {
+            auto const& card = cards[i];
+            auto nameLbl = CCLabelBMFont::create(card.title.c_str(), "goldFont.fnt");
+            nameLbl->setScale(0.38f);
+            nameLbl->setAnchorPoint({ 0.f, 1.f });
+
+            auto bodyLbl = CCLabelBMFont::create(card.body.c_str(), "bigFont.fnt");
+            bodyLbl->setScale(0.34f);
+            bodyLbl->limitLabelWidth(cardW - 14.f, 0.34f, 0.20f);
+            bodyLbl->setAnchorPoint({ 0.f, 1.f });
+            bodyLbl->setColor(i == 0 ? ccColor3B{ 190, 225, 255 } : ccColor3B{ 235, 245, 235 });
+
+            float nameH = nameLbl->getScaledContentSize().height + 3.f;
+            float bodyH = bodyLbl->getScaledContentSize().height;
+            float boxH = nameH + bodyH + 10.f;
+            float boxX = m_chatRect.origin.x + padX;
+            float boxBottom = y - boxH;
+            totalContentHeight += (boxH + 7.f);
+
+            if (y >= bottomLimit - boxH && boxBottom <= topLimit + boxH) {
+                auto box = CCScale9Sprite::create("square02b_001.png");
+                box->setContentSize({ cardW, boxH });
+                box->setAnchorPoint({ 0.f, 1.f });
+                box->setPosition({ boxX, y });
+                box->setOpacity(170);
+                box->setColor(i == 0 ? ccColor3B{ 42, 60, 95 } : ccColor3B{ 35, 48, 42 });
+                m_messagesContainer->addChild(box);
+
+                nameLbl->setPosition({ boxX + 7.f, y - 4.f });
+                m_messagesContainer->addChild(nameLbl);
+
+                bodyLbl->setPosition({ boxX + 7.f, y - 4.f - nameH });
+                m_messagesContainer->addChild(bodyLbl);
+            }
+
+            y -= (boxH + 7.f);
+        }
+
+        updateScrollThumb(totalContentHeight);
+    }
+
+    void updateScrollThumb(float totalContentHeight) {
         m_maxScroll = std::max(0.f, totalContentHeight - m_chatRect.size.height);
         m_scrollOffset = std::clamp(m_scrollOffset, 0.f, m_maxScroll);
 
@@ -581,7 +776,7 @@ protected:
 
         float dy = touch->getLocation().y - touch->getPreviousLocation().y;
         m_scrollOffset = std::clamp(m_scrollOffset - dy, 0.f, m_maxScroll);
-        rebuildMessages();
+        rebuildActiveView();
     }
 
     void ccTouchEnded(CCTouch* touch, CCEvent* event) override {
@@ -589,7 +784,7 @@ protected:
     }
 
     void onSend(CCObject*) {
-        if (m_waitingAi) return;
+        if (m_activeTab != PopupTab::Chat || m_waitingAi) return;
 
         std::string text = trimCopy(m_input->getString());
         if (text.empty()) return;
@@ -628,6 +823,7 @@ protected:
 public:
     void showPopup() {
         this->setVisible(true);
+        rebuildActiveView();
     }
 
     void hidePopup() {
